@@ -1,0 +1,6 @@
+interface:
+  display_name: "NiceTool 工具检索"
+  short_description: "根据业务需求检索 NiceTool 正式服已发布工具，读取公共能力档案并判断适用性。"
+  default_prompt: "使用 $nicetool-search 根据业务需求查找 NiceTool 正式服工具。"
+policy:
+  allow_implicit_invocation: true

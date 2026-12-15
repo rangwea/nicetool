@@ -1,0 +1,10 @@
+{
+  "name": "nicetool-dsh-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Locked dsh runtime dependencies for the NiceTool image",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "pnpm": "11.28.5"
+  }
+}

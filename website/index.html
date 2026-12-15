@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NiceTool Open · AI Harness</title>
+<meta name="description" content="NiceTool Open — Build, preview and share internal Python tools with the NiceTool AI Harness.">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#top"><img src="assets/logo.svg" width="35" height="35" alt="">NiceTool</a>
+<nav><a href="#product" data-en="Product">产品演示</a><a href="#harness">AI Harness</a><a href="#deploy" data-en="Deployment">部署指南</a></nav>
+<div class="actions"><button id="language"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12H22"/></svg><span data-en="中文">English</span></button>
+<a class="btn ink" href="#deploy" data-en="Get started">快速开始</a></div>
+</div></header>
+<main id="top">
+<section class="wrap hero">
+<div>
+<h1 data-zh="让想法变成|团队可用的工具" data-en="Turn ideas into|tools for your team.">让想法变成<span>团队可用的工具</span></h1>
+<p data-en="Describe a task in plain language. The NiceTool AI Harness helps you build a Python tool, test it in your browser and share it with your team.">用自然语言描述业务需求，NiceTool AI Harness 帮你生成 Python 工具、在浏览器中预览调试，确认后发布给团队。</p>
+<div class="actions"><a class="btn blue" href="#deploy"><span data-en="Deploy NiceTool">开始部署</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+<a class="btn light" href="#product"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6M12 18v3"/></svg><span data-en="Explore product">查看产品演示</span></a></div>
+</div>
+<img class="art" src="assets/harness.svg" alt="" width="680" height="550">
+</section>
+<section id="product" class="tint"><div class="wrap">
+<h2 data-en="Explore NiceTool">产品演示</h2>
+<div id="views" class="choices"></div>
+<div class="showcase">
+<button id="zoom"><img id="screen" alt=""><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+<div class="explain"><h3 id="feature"></h3><p id="detail"></p>
+<div class="actions"><button id="prev">←</button><button id="next">→</button></div></div>
+</div>
+</div></section>
+<section class="wrap section" id="harness">
+<h2 data-en="How the AI Harness works">AI Harness 如何工作</h2>
+<blockquote data-en="“Build an order lookup with keyword search and a status filter. Let me preview it before publishing.”">“帮我做一个订单查询工具，支持按关键词和状态筛选。先预览，暂不发布。”</blockquote>
+<ol>
+<li><h3 data-en="Find a starting point">查找已有工具</h3><p data-en="The agent checks existing tools, inputs and access limits. If a tool already fits, open it directly.">AI 检索已有工具，核对输入参数、功能和使用限制。找到合适的工具就能直接打开。</p></li>
+<li><h3 data-en="Build and check">生成并校验</h3><p data-en="The NiceTool Skill provides Python templates and development rules. The agent checks its draft and fixes errors before preview.">需要新建时，AI 按 NiceTool Skill 的模板与开发规范生成 Python 代码，修复静态校验发现的问题。</p></li>
+<li><h3 data-en="Verify the preview">预览与反馈</h3><p data-en="Try the filters on sample orders. If a result looks wrong, describe it so the agent can review logs and update the preview.">在临时预览中试用筛选条件。发现结果有误时，告诉 AI 具体现象，让它结合日志修正并更新预览。</p></li>
+<li><h3 data-en="Publish with approval">授权发布</h3><p data-en="Confirm the target project and authorize release. Grant access to your team and keep earlier versions for rollback.">确认目标项目和结果后，再授权发布。为团队分配项目权限，并保留历史版本以便回滚。</p></li>
+</ol>
+</section>
+<section class="tint" id="deploy"><div class="wrap">
+<h2 data-en="Run NiceTool on your machine">在本机部署 NiceTool</h2>
+<div id="methods" class="choices"></div><div id="steps"></div>
+<p class="note" data-en="Once the server starts, open the local sign-in page to create the first administrator. Keep the service private during setup. Only trusted developers should publish Python code.">服务启动后，打开本机登录页创建首个管理员。初始化期间仅允许本机访问，Python 工具发布权限只授予可信开发者。</p>
+<a href="http://127.0.0.1:8000/auth/login" class="local" data-en="Open local sign-in ↗">打开本机登录页 ↗</a>
+</div></section></main>
+<footer class="wrap bar"><a class="brand" href="#top"><img src="assets/logo.svg" width="28" height="28" alt="">NiceTool Open</a><a href="#top" data-en="Back to top ↑">返回顶部 ↑</a></footer>
+<dialog><button id="close">×</button><img alt=""></dialog>
+</body></html>
