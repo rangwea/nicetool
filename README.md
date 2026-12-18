@@ -9,11 +9,19 @@ English | [简体中文](README.zh-CN.md)
 [![NiceGUI](https://img.shields.io/badge/UI-NiceGUI-5898D4)](https://nicegui.io/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 
-**An all-in-one AI tool platform. The NiceTool AI Harness takes a team request from a first draft to a verified, shareable tool.**
+**NiceTool is an AI platform for internal tools. Describe what you need, verify it in a browser, and publish it for your team.**
 
-Describe what you need in natural language, let AI build a tool, preview it in your browser, and publish it to your team's tool center. NiceTool brings together data access, tool creation, previewing, debugging, publishing, version management, and access control, so one-off requests can become tools your team maintains and improves over time.
+## Why NiceTool?
 
-Users can focus on the task and whether the results are correct. Creators describe requirements and refine tools through an AI coding assistant with the NiceTool Skill installed. Team members use published tools directly in their browser.
+An AI coding assistant can build an order lookup from a few sentences. Then someone on the support team asks, “Where can I try it?” A developer still has to provision a test environment, connect a data source, and set permissions. Even after support verifies the results, someone has to deploy a service and share its URL.
+
+**As AI speeds up coding, the bottleneck for internal tools shifts to test environments and deployment.**
+
+With NiceTool, teams deploy a shared runtime and configure data sources and project access up front. New tools reuse that setup. Here’s how the AI Harness takes the order lookup from draft to release.
+
+- **Share a preview link.** After static checks pass, the agent creates a preview. Support staff can filter orders and verify details in a browser without installing Python.
+- **Retest at the same URL.** If a filter returns the wrong orders, the agent can inspect preview logs, revise the code, and update the same preview. Testers refresh the page and try again.
+- **Publish after verification.** Confirm the target project and authorize the release. Members with access can open the published version in the marketplace. Each tool runs on the shared platform, with version history and rollback available.
 
 [AI Harness](#how-the-ai-harness-works) · [Chat](#ai-conversations-inside-a-tool) · [Model settings](#configure-the-shared-ai-model) · [AI workbench](#ai-workbench-for-creators) · [Deployment](#deploy-your-own-platform)
 
