@@ -213,6 +213,8 @@ Keep the service on localhost until setup is complete. Check that [health](http:
 
 The [bilingual project website](website/) includes a product tour, the AI Harness workflow and setup instructions. Run this command from the repository root without starting the backend.
 
+Live site: <https://nicetool.fjwo.cn> · [简体中文](https://nicetool.fjwo.cn/?lang=zh-CN) · [English](https://nicetool.fjwo.cn/?lang=en). GitHub Pages deploys the `website/` directory from `main`.
+
 ```sh
 python3 -m http.server 8088 --bind 127.0.0.1 --directory website
 ```
