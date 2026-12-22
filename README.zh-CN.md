@@ -213,7 +213,7 @@ NiceTool 支持简体中文和英文。可在登录页或应用内点击语言�
 
 [双语项目官网](website/)包含产品截图、AI Harness 工作流程和部署指南。无需启动后端，在仓库根目录运行以下命令。
 
-线上站点：<https://nicetool.fjwo.cn> · [简体中文](https://nicetool.fjwo.cn/?lang=zh-CN) · [English](https://nicetool.fjwo.cn/?lang=en)。GitHub Pages 从 `main` 分支的 `website/` 目录发布。
+线上站点：<https://nicetool.fjwoo.cn> · [简体中文](https://nicetool.fjwoo.cn/?lang=zh-CN) · [English](https://nicetool.fjwoo.cn/?lang=en)。GitHub Pages 从 `main` 分支的 `website/` 目录发布。
 
 ```sh
 python3 -m http.server 8088 --bind 127.0.0.1 --directory website
