@@ -275,8 +275,8 @@ uv run python -m unittest discover -s tests
 
 ## 项目标签
 
-`python` · `vue3` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools`
+`python` · `vue3` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools` · `dsh-plugin`
 
 ## 许可证
 
-本文档基于 [rangwea/nicetool](https://github.com/rangwea/nicetool) 的 README 改编，原文采用 [MIT 许可证](docs/README-source-license.txt)，Copyright © 2026 wikia。当前副本尚未指定项目整体许可证。
+本项目采用 [MIT 许可证](LICENSE)，Copyright © 2026 wikia。本文档基于 [rangwea/nicetool](https://github.com/rangwea/nicetool) 的 README 改编，原文采用 [MIT 许可证](docs/README-source-license.txt)，Copyright © 2026 wikia。

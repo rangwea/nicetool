@@ -275,8 +275,8 @@ Issue reports, documentation improvements, and focused code changes are welcome.
 
 ## Topics
 
-`python` · `vue3` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools`
+`python` · `vue3` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools` · `dsh-plugin`
 
 ## License
 
-This README adapts [rangwea/nicetool](https://github.com/rangwea/nicetool) under its [MIT license](docs/README-source-license.txt), copyright © 2026 wikia. This distribution has no project-wide license file.
+This project is licensed under the [MIT License](LICENSE), copyright © 2026 wikia. This README text adapts [rangwea/nicetool](https://github.com/rangwea/nicetool) under its own [MIT license](docs/README-source-license.txt), copyright © 2026 wikia.
