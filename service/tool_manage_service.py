@@ -27,7 +27,7 @@ class ToolMeta:
     """工具元数据"""
 
     project: str  # 所属项目（目录名）
-    name: str  # 工具名（文件名，不含 .py）
+    name: str  # 工具名（文件名，不含 .nt）
     title: str  # 工具标题（从 docstring 的 name 字段）
     description: str  # 工具描述
     creator: str  # 创建者
@@ -128,7 +128,7 @@ def _read_tool_file(filepath: str) -> str:
 
 def _ensure_tool_file(project: str, tool_name: str) -> str | None:
     """确保本地运行缓存存在，缺失时从正式存储恢复。"""
-    filepath = os.path.join(_get_tools_base_dir(), project, f"{tool_name}.py")
+    filepath = os.path.join(_get_tools_base_dir(), project, f"{tool_name}.nt")
     if os.path.exists(filepath):
         return filepath
 
@@ -203,9 +203,9 @@ def list_tools(project: str | None = None) -> list[dict[str, Any]]:
         project_path = os.path.join(tools_dir, project_name)
 
         for filename in os.listdir(project_path):
-            if filename.endswith(".py") and filename != "__init__.py":
+            if filename.endswith(".nt") and filename != "__init__.nt":
                 filepath = os.path.join(project_path, filename)
-                tool_name = filename[:-3]  # 去掉 .py
+                tool_name = filename[:-3]  # 去掉 .nt
 
                 meta = _parse_tool_meta(filepath, project_name, tool_name)
                 if meta:
@@ -234,7 +234,7 @@ def get_tool(
         return None
 
     tools_dir = _get_tools_base_dir()
-    filepath = os.path.join(tools_dir, project, f"{tool_name}.py")
+    filepath = os.path.join(tools_dir, project, f"{tool_name}.nt")
 
     if not os.path.exists(filepath):
         filepath = _ensure_tool_file(project, tool_name)
@@ -274,7 +274,7 @@ def delete_tool(project: str, tool_name: str) -> dict[str, Any]:
         return {"success": False, "error": "项目名称或工具名称不能为空"}
 
     tools_dir = _get_tools_base_dir()
-    filepath = os.path.join(tools_dir, project, f"{tool_name}.py")
+    filepath = os.path.join(tools_dir, project, f"{tool_name}.nt")
 
     # 检查是否存在
     if not os.path.exists(filepath):

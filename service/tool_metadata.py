@@ -1,11 +1,12 @@
 """工具源码元数据解析。"""
 
 import ast
+from service.tool_runtime import unpack
 
 
 def parse_tool_metadata(content: str) -> dict[str, str]:
     """解析模块 docstring 中的 ``key: value`` 元数据。"""
-    docstring = ast.get_docstring(ast.parse(content))
+    docstring = ast.get_docstring(ast.parse(unpack(content)["server.py"]))
     if not docstring:
         return {}
 

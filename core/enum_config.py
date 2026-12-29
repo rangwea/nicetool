@@ -48,7 +48,7 @@ def enum_select_options(
     value_field: str = "key",
     include_remark: bool = False,
 ) -> dict[str, str]:
-    """生成 NiceGUI ui.select 可用的 options 映射（提交值 -> 展示文案）
+    """生成 下拉框 可用的 options 映射（提交值 -> 展示文案）
 
     默认提交值用 key（如「1」），展示文案用 value（如「垂类组」）。
     """

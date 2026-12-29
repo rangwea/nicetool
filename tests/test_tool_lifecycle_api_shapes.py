@@ -228,18 +228,19 @@ class ToolCliErrorNormalizationTest(unittest.TestCase):
         self.assertNotIn("version:", text)
 
     def test_preview_with_project_name_uses_fixed_preview_endpoint(self):
+        snapshot = json.dumps({"index.html": "<html></html>", "server.py": "app = FastAPI()"})
         args = SimpleNamespace(
             server="http://localhost:8000",
             project="demo",
             name="chart",
-            file="chart.py",
+            file="chart",
             stdin=False,
             json=True,
         )
         output = io.StringIO()
 
         with (
-            patch.object(self.tool_cli, "_read_tool_content", return_value="code"),
+            patch.object(self.tool_cli, "_read_tool_content", return_value=snapshot),
             patch.object(
                 self.tool_cli,
                 "make_request",
@@ -258,7 +259,7 @@ class ToolCliErrorNormalizationTest(unittest.TestCase):
         request_mock.assert_called_once_with(
             "http://localhost:8000/api/tools/preview/demo/chart",
             method="POST",
-            data={"content": "code"},
+            data={"content": snapshot},
         )
         payload = json.loads(output.getvalue())
         self.assertEqual(
@@ -270,17 +271,18 @@ class ToolCliErrorNormalizationTest(unittest.TestCase):
         )
 
     def test_preview_without_project_name_keeps_temporary_preview_endpoint(self):
+        snapshot = json.dumps({"index.html": "<html></html>", "server.py": "app = FastAPI()"})
         args = SimpleNamespace(
             server="http://localhost:8000",
             project=None,
             name=None,
-            file="chart.py",
+            file="chart",
             stdin=False,
             json=True,
         )
 
         with (
-            patch.object(self.tool_cli, "_read_tool_content", return_value="code"),
+            patch.object(self.tool_cli, "_read_tool_content", return_value=snapshot),
             patch.object(
                 self.tool_cli,
                 "make_request",
@@ -297,7 +299,7 @@ class ToolCliErrorNormalizationTest(unittest.TestCase):
         request_mock.assert_called_once_with(
             "http://localhost:8000/api/tools/preview",
             method="POST",
-            data={"content": "code"},
+            data={"content": snapshot},
         )
 
     def test_prelog_with_project_name_uses_fixed_log_endpoint(self):

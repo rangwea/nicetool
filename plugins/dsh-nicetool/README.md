@@ -1,6 +1,6 @@
 # NiceTool for dsh Web
 
-在 dsh 自带 Web UI 中增加 NiceTool 检索卡片、能力档案卡片、打开工具链接和临时预览结果卡片。插件通过现有 NiceTool API 联动，不改造 Python/NiceGUI 工具运行框架，不增加数据库表。
+在 dsh 自带 Web UI 中增加 NiceTool 检索卡片、能力档案卡片、打开工具链接和临时预览结果卡片。插件通过现有 NiceTool API 联动，使用双文件 Web 工具运行时，不增加数据库表。
 
 首版固定适配 **dsh 0.2.2-rc.5**。不是完整管理后台；没有自动业务执行、源码编辑器、iframe 预览或发布按钮。编写工具由对话模型调用专用文件工具完成；预览前强制运行本地静态校验，随后由 NiceTool 服务端创建临时预览。
 
@@ -46,7 +46,7 @@ dsh 的模型 API 凭据与 NiceTool Token 是两个独立配置。本插件不�
 
 ### 隔离工作区与模板
 
-配置 `NICETOOL_WORKSPACE` 为已经存在的专用草稿目录（绝对路径），即可启用文件读写和静态校验。只允许 `tools/<project>/<name>.py`，不能访问任意宿主机文件；已有文件更新必须携带读取到的 SHA256。模板、规范及校验器随构建包提供，无需 shell。可用 `NICETOOL_SKILL_ROOT` 覆盖为可信 Skill 目录。`NICETOOL_PYTHON` 指向 Python 3.13+ 解释器，默认使用 `python3`；解释器缺失或运行失败不会视为校验通过。
+配置 `NICETOOL_WORKSPACE` 为已经存在的专用草稿目录（绝对路径），即可启用文件读写和静态校验。只允许 `tools/<project>/<name>/ 下的 index.html 和 server.py`，不能访问任意宿主机文件；已有文件更新必须携带读取到的 SHA256。模板、规范及校验器随构建包提供，无需 shell。可用 `NICETOOL_SKILL_ROOT` 覆盖为可信 Skill 目录。`NICETOOL_PYTHON` 指向 Python 3.13+ 解释器，默认使用 `python3`；解释器缺失或运行失败不会视为校验通过。
 
 ```bash
 mkdir -p /absolute/path/to/nicetool-drafts
@@ -57,6 +57,8 @@ export NICETOOL_PYTHON=/absolute/path/to/python3.13
 工作区是实例级的专用草稿目录，与 dsh 页面当前选中的工作目录独立。工具路径始终相对 `NICETOOL_WORKSPACE`，不是任意当前目录。
 
 ### 可选测试服预览
+
+每轮修改的最后一次写入自动校验完整快照，启用测试预览后自动上传。中间写入传 `more_changes=true`，仅本地校验传 `local_only=true`。上传失败可用 `nicetool_preview` 重试。
 
 预览会运行生成的 Python 代码，必须使用隔离的测试实例，不能挂载生产凭据。默认不注册预览工具；启用需同时配置：
 

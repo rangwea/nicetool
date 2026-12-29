@@ -40,8 +40,8 @@ async function boundedRead(filename: string): Promise<string> {
 }
 function toolPath(relative: string): void {
   const p = parts(relative);
-  if (p.length !== 3 || p[0] !== 'tools' || !/^[a-zA-Z0-9_-]+$/.test(p[1]) || !/^[a-zA-Z0-9_-]+\.py$/.test(p[2]))
-    throw new Error('只允许 tools/<project>/<name>.py 工具草稿');
+  if (p.length !== 4 || p[0] !== 'tools' || !p.slice(1,3).every(v=>/^[a-zA-Z0-9_-]+$/.test(v)) || !['index.html','server.py'].includes(p[3]))
+    throw new Error('只允许 tools/<project>/<name>/index.html 或 server.py');
 }
 export class AuthoringWorkspace {
   constructor(readonly root: string, readonly skillRoot = bundledSkill, readonly python = process.env.NICETOOL_PYTHON || 'python3') {
@@ -49,7 +49,7 @@ export class AuthoringWorkspace {
   }
   async reference(relative = 'SKILL.md') {
     const p = parts(relative);
-    if (relative !== 'SKILL.md' && (p[0] !== 'references' || !/\.(md|py)$/.test(relative))) throw new Error('只能读取 SKILL.md 或 references 中的规范和模板');
+    if (relative !== 'SKILL.md' && (p[0] !== 'references' || !/\.(md|py|html)$/.test(relative))) throw new Error('只能读取 SKILL.md 或 references 中的规范和模板');
     return { kind:'nicetool.reference', path:relative, content: await boundedRead(await boundedPath(this.skillRoot, relative)) };
   }
   async read(relative: string) {
@@ -71,11 +71,15 @@ export class AuthoringWorkspace {
     return { kind:'nicetool.file', path:relative, sha256:hash(content), message:'草稿已保存，尚未校验或预览' };
   }
   async validate(relative: string, signal?: AbortSignal) {
-    const file = await this.read(relative);
+    const base=relative.replace(/\/(index\.html|server\.py)$/, '');
+    const html=await this.read(base+'/index.html');
+    const server=await this.read(base+'/server.py');
+    const content=JSON.stringify({'index.html':html.content,'server.py':server.content});
+    const file={content,sha256:hash(content)};
     const validator = await boundedPath(this.skillRoot, 'scripts/validate-tool.py');
     // Compile a private snapshot so the uploaded content is exactly the bytes checked.
     const directory = await fs.mkdtemp(path.join(await fs.realpath(this.root), '.nicetool-check-'));
-    const snapshot = path.join(directory, 'draft.py');
+    const snapshot = path.join(directory, 'draft.nt');
     try {
       await fs.writeFile(snapshot, file.content, {mode:0o600});
       const validation = await new Promise<{valid:boolean;diagnostics:string}>((resolve,reject) => {

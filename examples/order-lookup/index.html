@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商品订单查询</title>
+<link rel="stylesheet" href="/assets/element.css">
+<script src="/assets/vue.js"></script>
+<script src="/assets/element.js"></script>
+<script src="/assets/zh.js"></script>
+<style>
+body{background:#f5f5f5;color:#1b293d;font:14px/1.6 system-ui;margin:0;--el-color-primary:#1677ff}
+main{padding:12px}section,form{padding:12px;background:white;border:1px solid #e0e6ef;border-radius:8px;margin-bottom:12px}
+form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.el-pagination{margin-top:14px;justify-content:end;overflow:auto}
+.el-divider--horizontal{margin:12px 0}.el-table .el-table__cell{padding:5px 0}h2{font-size:19px}
+</style><link rel="stylesheet" href="/assets/compact.css"></head>
+<body class="nt-tool"><main id="app">
+<el-form class="nt-filters nt-panel" label-position="top" @submit.prevent>
+<el-form-item class="floating" :class="{populated:!!keyword}" :label="t('关键词','Keyword')"><el-input clearable v-model="keyword" @keyup.enter="search"></el-input></el-form-item>
+<el-form-item class="floating" :class="{populated:!!status}" :label="t('状态','Status')"><el-select v-model="status" clearable><el-option v-for="v in [t('正常','Normal'),t('异常','Flagged')]" :value="v"></el-option></el-select></el-form-item>
+<el-button @click="search" type="primary" :disabled="busy">{{t('查询','Search')}}</el-button><el-button :disabled="busy" @click="reset">{{t('重置','Reset')}}</el-button></el-form>
+<section><el-table :data="data.rows" v-loading="busy" row-key="id"><el-table-column v-for="(label,k) in cols" :prop="k" :label="label"></el-table-column>
+<el-table-column :label="t('操作','Actions')"><template #default="{row}"><el-button link type="primary" @click="selected=row;visible=true">{{t('详情','Details')}}</el-button></template></el-table-column></el-table>
+<el-pagination :disabled="busy" v-model:current-page="page" v-model:page-size="size" :total="data.total" background layout="total,prev,pager,next,sizes" :page-sizes="[10,20,50]" @change="load"></el-pagination></section>
+<el-dialog v-model="visible" :title="t('详情','Details')"><p v-for="(label,k) in cols">{{label}} · {{selected[k]}}</p><el-button @click="visible=false">{{t('关闭','Close')}}</el-button></el-dialog></main>
+<script>
+const lang=NiceTool.language,t=(cn,en)=>lang==='en-US'?en:cn
+Vue.createApp({
+ data:()=>({t,keyword:'',status:'',submitted:{},size:10,page:1,selected:{},visible:false,busy:false,data:{rows:[],total:0},cols:{id:'ID',name:t('订单名称','Order name'),status:t('状态','Status'),created_at:t('时间','Time')}}),
+ methods:{
+  search(){if(this.busy)return;this.submitted={keyword:this.keyword.trim(),status:this.status||''};this.page=1;return this.load()},
+  reset(){this.keyword='';this.status='';this.search()},
+  async load(){
+   if(this.busy)return
+   this.busy=true
+   try{
+    const r=await fetch('/api/orders?'+new URLSearchParams({...this.submitted,lang,page:this.page,page_size:this.size}))
+    if(!r.ok)throw Error('HTTP '+r.status)
+    this.data=await r.json()
+   }catch(e){ElementPlus.ElMessage.error(e.message)}finally{this.busy=false}
+  }
+ },mounted(){this.search()}
+}).use(ElementPlus,{locale:lang==='zh-CN'?ElementPlusLocaleZhCn:undefined}).mount('#app')
+</script></body></html>

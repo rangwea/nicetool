@@ -1,7 +1,5 @@
 """Regression checks for distributed skill scripts and query state behavior."""
 
-import ast
-import asyncio
 import importlib.util
 import io
 import json
@@ -9,7 +7,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import traceback
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -27,232 +24,30 @@ def load_module(name, path):
 
 
 class ValidationTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.validator = load_module("validate_tool", SKILL / "scripts/validate-tool.py")
-        cls.source = (SKILL / "references/simple-tool.py").read_text()
+    def test_validator_matches_server(self):
+        from service import tool_runtime
+        source = Path(tool_runtime.__file__).read_text()
+        self.assertTrue((SKILL/"scripts/validate-tool.py").read_text().startswith(source))
 
-    def test_both_templates_pass_without_importing(self):
-        for name in ("simple-tool.py", "query-tool.py"):
-            self.assertEqual(
-                self.validator.validate_source(
-                    (SKILL / "references" / name).read_text()
-                ),
-                [],
-            )
-
-    def test_target_and_runtime_checks(self):
-        check = self.validator.validate_source
-        self.assertTrue(check(self.source, project="other", name="different"))
-        self.assertTrue(check(self.source + "\nui.run()"))
-        self.assertTrue(check(self.source + "\nui.open('/')"))
-        risky = "async def fetch():\n    requests.get(url)\n    cursor.fetchall()"
-        self.assertEqual(len(self.validator.warnings_for(risky)), 3)
-        self.assertEqual(self.validator.warnings_for(self.source), [])
-
-    def test_invalid_contracts_fail(self):
-        cases = {
-            "syntax": "def main(:",
-            "missing_metadata": self.source.replace("project: nicetool", "project:"),
-            "bad_tags": self.source.replace(
-                "tags: 表单, 异步任务, 结果展示", "tags: one"
-            ),
-            "decorator": self.source.replace("def main()", "@wrapper\ndef main()"),
-            "missing_main": self.source.replace("def main()", "def other()"),
-            "missing_guard": self.source.split("if __name__")[0],
-            "empty_guard": self.source.split("if __name__")[0]
-            + 'if __name__ == "__main__":\n    pass\n',
-        }
-        for name, source in cases.items():
-            with self.subTest(name=name):
-                self.assertTrue(self.validator.validate_source(source))
-
-    def test_validation_does_not_execute_source(self):
-        with tempfile.TemporaryDirectory() as directory:
-            marker = Path(directory) / "must-not-exist"
-            source = Path(directory) / "tool.py"
-            source.write_text(
-                self.source + f'\nopen({str(marker)!r}, "w").write("executed")\n'
-            )
-            result = subprocess.run(
-                [sys.executable, str(SKILL / "scripts/validate-tool.py"), str(source)],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertFalse(marker.exists())
-
-    def test_entrypoint_must_run_when_called_without_arguments(self):
-        for signature in ("required", "required, /", "*, required"):
-            with self.subTest(signature=signature):
-                source = self.source.replace("def main()", f"def main({signature})")
-                self.assertTrue(self.validator.validate_source(source))
-        for body in ("yield 1", "yield from ()"):
-            source = self.source.replace(
-                "def main() -> None:", f"def main():\n    {body}"
-            )
-            self.assertTrue(self.validator.validate_source(source))
-        async_generator = self.source.replace(
-            "def main() -> None:", "async def main():\n    yield 1"
-        )
-        self.assertTrue(self.validator.validate_source(async_generator))
-
-    def test_optional_arguments_and_nested_generators_are_allowed(self):
-        for signature in ("value=None", "*, value=None", "*args, **kwargs"):
-            source = self.source.replace("def main()", f"def main({signature})")
-            self.assertEqual(self.validator.validate_source(source), [])
-        source = self.source.replace(
-            "def main() -> None:", "def main():\n    def rows():\n        yield 1"
-        )
-        self.assertEqual(self.validator.validate_source(source), [])
-
-
-class VariableReferenceTest(unittest.TestCase):
-    def test_conversion_example_does_not_disclose_invalid_value(self):
-        from loguru import logger
-
-        reference = (SKILL / "references/variables.md").read_text()
-        example = next(
-            block.split("```", 1)[0]
-            for block in reference.split("```python\n")[1:]
-            if "def get_positive_int" in block
-        )
-        # 执行实际文档函数，代理和日志注入本地替身，不导入平台或访问数据库。
-        tree = ast.parse(example)
-        tree.body = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
-        secret = "EVAL_VALUE_SHOULD_NOT_BE_LOGGED"
-        values = {"REQUEST_TIMEOUT": secret}
-        namespace = {"variables": values, "logger": logger}
-        exec(compile(tree, "<variable-reference>", "exec"), namespace)  # noqa: S102
-        output = io.StringIO()
-        sink = logger.add(output, diagnose=True)
-        try:
-            try:
-                namespace["get_positive_int"]("REQUEST_TIMEOUT", "30")
-            except ValueError:
-                formatted = traceback.format_exc()
-            else:
-                self.fail("Invalid integer was accepted")
-        finally:
-            logger.remove(sink)
-        self.assertNotIn(secret, output.getvalue() + formatted)
-        self.assertIn("REQUEST_TIMEOUT", output.getvalue())
-        values.clear()
-        self.assertEqual(namespace["get_positive_int"]("REQUEST_TIMEOUT", "30"), 30)
-        values["REQUEST_TIMEOUT"] = "0"
-        with self.assertRaises(ValueError):
-            namespace["get_positive_int"]("REQUEST_TIMEOUT", "30")
-
-
-class QueryStateTest(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        from nicegui import core
-        from nicegui.client import Client
-        from nicegui.page import page
-
-        self.client = Client(page("/skill-query-test"), request=None)
-        self.addCleanup(setattr, core, "loop", core.loop)
-        core.loop = asyncio.get_running_loop()
-        self.addCleanup(self.client.delete)
-        self.module = load_module("query_template", SKILL / "references/query-tool.py")
-        self.tool = self.make_tool()
-
-    def make_tool(self):
-        from component.workspace_tool_panel import WorkspaceToolPanel
-
-        with self.client, WorkspaceToolPanel() as panel:
-            tool = self.module.paged_table(
-                columns=[{"name": "id", "field": "id", "label": "ID"}],
-                row_key="id",
-                loader=self.module.load_page,
-                controls=[self.module.ui.button("查询")],
-            )
-            tool.panel = panel
-            return tool
-
-    async def test_pagination_uses_submitted_filters_until_next_search(self):
-        draft = {"keyword": "A", "status": "正常"}
-        with patch.object(
-            self.module.run, "io_bound", return_value=([{"id": 1}], 30)
-        ) as worker:
-            await self.tool.search(draft)
-            draft["keyword"] = "B"
-            await self.tool._request({"page": 2, "rowsPerPage": 10})
-            self.assertEqual(worker.call_args.args[1:], ("A", "正常", 2, 10))
-            await self.tool._request({"page": 2, "rowsPerPage": 20})
-            self.assertEqual(worker.call_args.args[1:], ("A", "正常", 1, 20))
-            await self.tool.search(draft)
-            self.assertEqual(worker.call_args.args[1:], ("B", "正常", 1, 20))
-            self.tool._restore_page(SimpleNamespace(value={"rowsNumber": 0}))
-            self.assertEqual(self.tool.table.pagination["rowsNumber"], 30)
-
-    async def test_page_correction_reuses_snapshot_and_latest_total(self):
-        self.tool.filters = {"keyword": "A", "status": None}
-        with patch.object(
-            self.module.run, "io_bound", side_effect=[([], 15), ([{"id": 11}], 12)]
-        ) as worker:
-            await self.tool._request({"page": 3, "rowsPerPage": 10})
-            self.assertEqual(worker.call_args.args[1:], ("A", None, 2, 10))
-            self.assertEqual(
-                self.tool.table.pagination,
-                {"page": 2, "rowsPerPage": 10, "rowsNumber": 12},
-            )
-            self.assertTrue(self.tool.table.visible)
-
-    async def test_failure_restores_controls_and_allows_retry(self):
-        with (
-            patch.object(
-                self.module.run,
-                "io_bound",
-                side_effect=[RuntimeError("internal"), ([], 0)],
-            ),
-            patch("core.uix.pagination.logger.exception"),
-        ):
-            await self.tool.search({"keyword": "", "status": None})
-            self.assertFalse(self.tool.busy)
-            self.assertTrue(self.tool.controls[0].enabled)
-            self.assertTrue(self.tool.error.visible)
-            await self.tool.search({"keyword": "", "status": None})
-            self.assertTrue(self.tool.empty.visible)
-            self.assertFalse(self.tool.error.visible)
-
-    async def test_overlapping_submission_is_ignored_and_instances_are_private(self):
-        started, finish = asyncio.Event(), asyncio.Event()
-
-        async def query(*args):
-            started.set()
-            await finish.wait()
-            return [{"id": 1}], 1
-
-        other = self.make_tool()
-        with patch.object(self.module.run, "io_bound", side_effect=query) as worker:
-            pending = asyncio.create_task(
-                self.tool.search({"keyword": "A", "status": None})
-            )
-            await asyncio.wait_for(started.wait(), 2)
-            try:
-                await self.tool.search({"keyword": "B", "status": None})
-                self.assertEqual(worker.call_count, 1)
-                self.assertFalse(other.busy)
-                self.assertEqual(other.filters, {})
-                self.tool.panel.delete()
-            finally:
-                finish.set()
-                await pending
-            self.assertTrue(self.tool.table.is_deleted)
-            self.assertEqual(self.tool.table.rows, [])
-            self.assertFalse(self.tool.controls[0].enabled)
-            self.assertEqual(other.table.rows, [])
-
-    def test_demo_query(self):
-        page = self.module.query_business_data("", None, 5, 10)
-        self.assertEqual(page.total, 47)
-        self.assertEqual([r["id"] for r in page.rows], list(range(41, 48)))
-        self.assertEqual(self.module.query_business_data("", "正常", 1, 5).total, 23)
+    def test_both_tools_validate_in_isolated_python(self):
+        for path in [SKILL/"references/web", SKILL.parents[3]/"examples/vue-orders"]:
+            subprocess.run([sys.executable, "-I", str(SKILL/"scripts/validate-tool.py"), str(path)], check=True)
 
 
 class InstalledCliTest(unittest.TestCase):
+    def test_preview_validates_before_single_upload(self):
+        cli = load_module("preview_cli", SKILL / "scripts/tool-cli.py")
+        args = SimpleNamespace(project="demo", name="hello", file=None, stdin=True)
+        content = cli.pack(SKILL / "references/web")
+        with patch.object(cli, "upload_preview") as upload:
+            with patch.object(sys, "stdin", io.StringIO("{}")), self.assertRaises(cli.ApiError):
+                cli.cmd_preview(args)
+            upload.assert_not_called()
+            with patch.object(sys, "stdin", io.StringIO(content)):
+                cli.cmd_preview(args)
+            upload.assert_called_once_with(args, content)
+
+
     def test_create_from_arbitrary_installation_and_working_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
@@ -265,8 +60,7 @@ class InstalledCliTest(unittest.TestCase):
                 )
                 workspace = base / ("workspace-" + str(len(location)))
                 workspace.mkdir()
-                source = workspace / "draft.py"
-                source.write_text((SKILL / "references/simple-tool.py").read_text())
+                source = SKILL/"references/web"
                 result = subprocess.run(
                     [
                         sys.executable,
@@ -286,8 +80,8 @@ class InstalledCliTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertTrue(json.loads(result.stdout)["success"])
                 self.assertEqual(
-                    (workspace / "tools/demo/example.py").read_text(),
-                    source.read_text(),
+                    (workspace / "tools/demo/example/server.py").read_text(),
+                    (source/"server.py").read_text(),
                 )
                 self.assertFalse((installed / "tools").exists())
 

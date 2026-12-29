@@ -1,3 +1,4 @@
+from web_fixture import bundle
 import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
@@ -300,7 +301,7 @@ class LifecycleWriteTest(unittest.TestCase):
         storage = storage_factory.return_value
         storage.save_current.return_value = {"success": True, "version": "v1"}
         storage.restore_current_to_local.side_effect = OSError("read-only cache")
-        result = publish_tool(self.actor, "demo", "hello", content="def main(): pass\n")
+        result = publish_tool(self.actor, "demo", "hello", content=bundle())
         self.assertTrue(result.success)
         self.assertEqual(result.data["version"], "v1")
         self.assertIn("cache_warning", result.data)
@@ -371,7 +372,7 @@ class LifecycleWriteTest(unittest.TestCase):
 
         self.assertTrue(result.success)
         delete_mock.assert_called_once_with("demo", "hello")
-        delete_db_mock.assert_called_once_with("demo", "hello.py")
+        delete_db_mock.assert_called_once_with("demo", "hello.nt")
         event_mock.assert_called_once_with(
             actor=self.actor,
             project="demo",
@@ -401,7 +402,7 @@ class LifecycleWriteTest(unittest.TestCase):
         self.assertEqual(result.next_action, "retry_delete_index")
         self.assertIs(result.data, low_level_result)
         delete_mock.assert_called_once_with("demo-project", "hello-world")
-        delete_db_mock.assert_called_once_with("demo-project", "hello-world.py")
+        delete_db_mock.assert_called_once_with("demo-project", "hello-world.nt")
         event_mock.assert_called_once_with(
             actor=self.actor,
             project="demo-project",
@@ -419,13 +420,13 @@ class LifecycleWriteTest(unittest.TestCase):
         event_mock,
     ):
         storage_mock.return_value.restore_current_to_local.return_value = (
-            "/tmp/hello.py"
+            "/tmp/hello.nt"
         )
 
         result = restore_runtime_cache(self.actor, "demo", "hello")
 
         self.assertTrue(result.success)
-        self.assertEqual(result.data["path"], "/tmp/hello.py")
+        self.assertEqual(result.data["path"], "/tmp/hello.nt")
         storage_mock.return_value.restore_current_to_local.assert_called_once_with(
             "demo",
             "hello",
@@ -447,7 +448,7 @@ class LifecycleWriteTest(unittest.TestCase):
         event_mock,
     ):
         storage = Mock()
-        storage.restore_current_to_local.return_value = "/tmp/hello.py"
+        storage.restore_current_to_local.return_value = "/tmp/hello.nt"
         storage_mock.return_value = storage
 
         result = restore_runtime_cache(self.actor, "Demo Project", "Hello World")
@@ -497,14 +498,14 @@ class LifecycleVersionActionTest(unittest.TestCase):
         publish_mock,
         event_mock,
     ):
-        tool = Mock(id=42, project="demo", filename="hello.py")
+        tool = Mock(id=42, project="demo", filename="hello.nt")
         session = _FakeSession([_ExecResult(first=tool)])
         db_mock.session_scope.return_value = _SessionContext(session)
         publish_mock.return_value = {
             "success": True,
             "version": "v3",
             "tag": "hello.py/v3",
-            "tool": {"project": "demo", "filename": "hello.py"},
+            "tool": {"project": "demo", "filename": "hello.nt"},
         }
 
         result = publish_tool(self.actor, "demo", "hello")
@@ -536,10 +537,10 @@ class LifecycleVersionActionTest(unittest.TestCase):
             "version": "v1",
             "content_sha256": "e" * 64,
         }
-        storage_mock.restore_current_to_local.return_value = "/app/tools/demo/chart.py"
+        storage_mock.restore_current_to_local.return_value = "/app/tools/demo/chart.nt"
         storage_factory_mock.return_value = storage_mock
 
-        content = "def main():\n    print('uploaded')\n"
+        content = bundle()
         result = publish_tool(
             self.actor,
             "demo",
@@ -550,7 +551,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         self.assertTrue(result.success)
         self.assertEqual(result.data["version"], "v1")
         self.assertEqual(result.data["url"], "/user/tools/demo/chart")
-        self.assertEqual(result.data["local_path"], "/app/tools/demo/chart.py")
+        self.assertEqual(result.data["local_path"], "/app/tools/demo/chart.nt")
         storage_mock.save_current.assert_called_once_with(
             "demo",
             "chart",
@@ -580,8 +581,8 @@ class LifecycleVersionActionTest(unittest.TestCase):
 
         self.assertFalse(result.success)
         self.assertEqual(result.code, "invalid_content")
-        self.assertEqual(result.next_action, "add_main")
-        self.assertIn("main()", result.message)
+        self.assertEqual(result.next_action, "fix_bundle")
+        self.assertIn("server.py", result.message)
         event_mock.assert_called_once()
 
     @patch("service.tool_lifecycle_service.record_lifecycle_event")
@@ -608,7 +609,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
             tool_name="chart",
             action="tool.publish",
             success=False,
-            message="工具不存在，publish 需要上传文件内容: demo/chart.py",
+            message="工具不存在，publish 需要上传文件内容: demo/chart.nt",
         )
 
     @patch("service.tool_lifecycle_service.record_lifecycle_event")
@@ -620,7 +621,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         publish_mock,
         event_mock,
     ):
-        tool = Mock(id=42, project="demo-project", filename="hello-world.py")
+        tool = Mock(id=42, project="demo-project", filename="hello-world.nt")
         session = _FakeSession([_ExecResult(first=tool)])
         db_mock.session_scope.return_value = _SessionContext(session)
         publish_mock.return_value = {"success": True, "version": "v3"}
@@ -630,7 +631,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         self.assertTrue(result.success)
         compiled = session.statements[0].compile()
         self.assertIn("demo-project", compiled.params.values())
-        self.assertIn("hello-world.py", compiled.params.values())
+        self.assertIn("hello-world.nt", compiled.params.values())
         publish_mock.assert_called_once_with(42)
         event_mock.assert_called_once_with(
             actor=self.actor,
@@ -645,23 +646,23 @@ class LifecycleVersionActionTest(unittest.TestCase):
     @patch("service.tool_lifecycle_service.record_lifecycle_event")
     @patch("service.tool_lifecycle_service.tool_version_service.publish_tool")
     @patch("service.tool_lifecycle_service.db_manager")
-    def test_publish_tool_strips_py_extension_before_normalizing(
+    def test_publish_tool_strips_nt_extension_before_normalizing(
         self,
         db_mock,
         publish_mock,
         event_mock,
     ):
-        tool = Mock(id=42, project="demo", filename="hello.py")
+        tool = Mock(id=42, project="demo", filename="hello.nt")
         session = _FakeSession([_ExecResult(first=tool)])
         db_mock.session_scope.return_value = _SessionContext(session)
         publish_mock.return_value = {"success": True, "version": "v3"}
 
-        result = publish_tool(self.actor, "Demo", "hello.py")
+        result = publish_tool(self.actor, "Demo", "hello.nt")
 
         self.assertTrue(result.success)
         compiled = session.statements[0].compile()
-        self.assertIn("hello.py", compiled.params.values())
-        self.assertNotIn("hello-py.py", compiled.params.values())
+        self.assertIn("hello.nt", compiled.params.values())
+        self.assertNotIn("hello-nt.nt", compiled.params.values())
         event_mock.assert_called_once_with(
             actor=self.actor,
             project="demo",
@@ -683,7 +684,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         event_mock,
         logger_mock,
     ):
-        tool = Mock(id=42, project="demo", filename="hello.py")
+        tool = Mock(id=42, project="demo", filename="hello.nt")
         session = _FakeSession([_ExecResult(first=tool)])
         db_mock.session_scope.return_value = _SessionContext(session)
         publish_mock.side_effect = RuntimeError("storage unavailable")
@@ -714,13 +715,13 @@ class LifecycleVersionActionTest(unittest.TestCase):
         rollback_mock,
         event_mock,
     ):
-        tool = Mock(id=43, project="demo", filename="hello.py")
+        tool = Mock(id=43, project="demo", filename="hello.nt")
         session = _FakeSession([_ExecResult(first=tool)])
         db_mock.session_scope.return_value = _SessionContext(session)
         rollback_mock.return_value = {
             "success": True,
             "version": "v5",
-            "tool": {"project": "demo", "filename": "hello.py"},
+            "tool": {"project": "demo", "filename": "hello.nt"},
         }
 
         result = rollback_tool(self.actor, "demo", "hello", "v2")
@@ -750,7 +751,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         event_mock,
         logger_mock,
     ):
-        tool = Mock(id=43, project="demo", filename="hello.py")
+        tool = Mock(id=43, project="demo", filename="hello.nt")
         session = _FakeSession([_ExecResult(first=tool)])
         db_mock.session_scope.return_value = _SessionContext(session)
         rollback_mock.side_effect = RuntimeError("rollback unavailable")
@@ -822,7 +823,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         tool = Mock(
             id=42,
             project="demo",
-            filename="hello.py",
+            filename="hello.nt",
             display_name="Hello",
             description="Demo tool",
             creator="tester",
@@ -857,7 +858,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
         tool = _CloseGuarded(
             id=42,
             project="demo",
-            filename="hello.py",
+            filename="hello.nt",
             display_name="Hello",
             description="Demo tool",
             creator="tester",
@@ -956,7 +957,7 @@ class LifecycleVersionActionTest(unittest.TestCase):
 
 class AdminWorkspaceHelperTest(unittest.TestCase):
     def test_version_belongs_to_tool_matches_only_tool_id(self):
-        tool = Tool(id=42, project="demo", filename="hello.py")
+        tool = Tool(id=42, project="demo", filename="hello.nt")
         stale_version = ToolVersion(
             id=7,
             tool_id=99,
@@ -980,7 +981,7 @@ class AdminWorkspaceHelperTest(unittest.TestCase):
         )
 
     def test_tool_versions_statement_matches_only_tool_id(self):
-        tool = Tool(id=42, project="demo", filename="hello.py")
+        tool = Tool(id=42, project="demo", filename="hello.nt")
         statement = admin_tool_service._tool_versions_statement(tool)
 
         compiled_sql = str(statement.compile(compile_kwargs={"literal_binds": True}))
@@ -1019,7 +1020,7 @@ class AdminWorkspaceHelperTest(unittest.TestCase):
         tool = Tool(
             id=42,
             project="demo",
-            filename="hello.py",
+            filename="hello.nt",
             display_name="Hello",
             description="Demo tool",
             creator="tester",
@@ -1184,7 +1185,7 @@ class AdminWorkspaceHelperTest(unittest.TestCase):
         tool = _CloseGuarded(
             id=42,
             project="demo",
-            filename="hello.py",
+            filename="hello.nt",
             display_name="Hello",
             description="Demo tool",
             creator="tester",

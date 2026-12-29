@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>订单查询 · NiceTool</title>
+<link rel="stylesheet" href="/assets/element.css">
+<script src="/assets/vue.js"></script>
+<script src="/assets/element.js"></script>
+<script src="/assets/zh.js"></script>
+<style>
+:root{--el-color-primary:#1677ff;--el-border-radius-base:8px;--el-border-color:#dce2ed;--el-text-color-primary:#192337;--muted:#717f97;--line:#e8ecf3}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#172135;font:14px/1.5 "Inter","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+[v-cloak]{display:none}
+.wrap{width:min(1400px,93%);margin:auto}
+.flex,header .wrap,.brand,.title,.actions,.item,.pages,.stats article,.badge,.identity{display:flex;align-items:center}
+header{background:white;border-bottom:1px solid var(--line)}
+header .wrap,.title,.pages{justify-content:space-between}
+header .wrap{height:48px}
+.brand{gap:10px;font-weight:700;font-size:21px;letter-spacing:-.7px}
+.logo{background:#121b2d;color:white;border-radius:9px;width:32px;height:32px;display:grid;place-items:center}
+.brand small{border-left:1px solid #dfe4ed;padding-left:19px;margin-left:9px;color:#526076;font-size:14px;letter-spacing:0;font-weight:500}
+.identity{gap:18px;color:var(--muted);font-size:13px}
+.identity b{display:grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#e2ebff;color:#285beb}
+.icon{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
+.title{margin:14px 0 12px;gap:10px;flex-wrap:wrap}
+h1{font-size:21px;letter-spacing:-.6px;margin:0}
+.title .flex{gap:14px}.actions{gap:10px}
+.el-button+.el-button{margin-left:0}.el-button .icon{margin-right:7px;width:16px}
+.el-button,.el-input__wrapper,.el-select__wrapper{min-height:30px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.stats article,.panel{background:white;border:1px solid #e6ebf3;border-radius:13px;box-shadow:0 2px 5px #1b356304}
+.stats article{padding:12px 14px;gap:10px}
+.stats .tile{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;flex-shrink:0;background:var(--bg);color:var(--fg)}
+.tile .icon{width:24px;height:24px}
+.stats label{font-size:13px;color:#66758b}
+.stats strong{font-size:21px;display:block;letter-spacing:-.6px;line-height:1.3;margin-top:3px;font-variant-numeric:tabular-nums}
+.panel{overflow:hidden;margin-bottom:32px}
+.tabs{display:flex;align-items:stretch;gap:30px;overflow:auto;padding:0 23px;border-bottom:1px solid var(--line)}
+button{font:inherit;cursor:pointer}
+.tabs button{background:none;white-space:nowrap;height:40px;border:none;border-bottom:3px solid transparent;padding:3px 0 0;color:#5c687d;font-weight:500}
+.tabs button.active,.tabs button:hover{color:var(--el-color-primary)}
+.tabs button.active{border-color:currentColor;font-weight:600}
+.tabs span{font-size:12px;margin-left:7px;background:#f1f4f8;border-radius:7px;padding:2px 7px}
+.active span{background:#eaf0ff}
+.filters{display:flex;gap:12px;padding:12px 14px;flex-wrap:wrap}
+.filters .keyword{flex:1;min-width:235px;max-width:410px}
+.filters .channel{width:170px}
+.filters .el-date-editor{width:280px;flex:none;min-height:30px}
+.el-table{--el-table-header-bg-color:#f7f9fc;--el-table-border-color:#edf0f5;--el-table-header-text-color:#5e6c83;--el-table-text-color:#2b374b;--el-table-row-hover-bg-color:#f8faff;font-size:13px}
+.el-table .el-table__cell{padding:6px 0}.el-table th.el-table__cell{padding:6px 0;font-weight:500}
+.el-table .cell{padding:0 12px;line-height:1.55}
+.el-table .el-table__cell:first-child .cell{padding-left:22px}
+.el-table .el-table__body tr{cursor:pointer}
+.item{gap:12px}.item b,.number{font-weight:550;color:#1d2b40;font-size:14px}
+.sub{color:#7a879c;font-size:12px;margin-top:3px}
+.art{width:36px;height:36px;flex-shrink:0;border-radius:9px}
+.money{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;gap:6px;white-space:nowrap;border-radius:7px;padding:4px 9px;background:var(--bg);color:var(--fg);font-size:12px;font-weight:500}
+.badge:before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%}
+.c0{--bg:#fff4df;--fg:#ae6206}.c1{--bg:#eaf1ff;--fg:#245ee6}.c2{--bg:#f0ecff;--fg:#7545d7}.c3{--bg:#e3f8f0;--fg:#07815b}.c4{--bg:#eff2f6;--fg:#737e8e}
+.pages{padding:10px 14px;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.el-pagination{flex-wrap:wrap;gap:6px;--el-pagination-button-bg-color:white}
+.el-pagination.is-background .el-pager li,.el-pagination.is-background .btn-prev,.el-pagination.is-background .btn-next{border-radius:6px;margin:0 2px}
+.el-drawer__header{margin-bottom:0;border-bottom:1px solid var(--line);padding:20px 24px;color:#172135;font-weight:600}
+.el-drawer__body{padding:24px}
+.detail .art{width:72px;height:72px}
+.detail h3{margin:26px 0 13px;font-size:15px;border-top:1px solid var(--line);padding-top:22px}
+dl{display:grid;grid-template-columns:92px 1fr;gap:16px;margin:22px 0}
+dt{color:var(--muted)}dd{margin:0;text-align:right}
+.total{display:flex;justify-content:space-between;align-items:center;margin-top:26px;padding:16px;border-radius:10px;background:#f2f6ff}
+.total b{color:#1677ff;font-size:21px}
+@media(max-width:1020px){.stats{grid-template-columns:repeat(2,1fr)}.stats article{padding:14px}.filters .keyword{max-width:none}.filters .channel{width:145px}}
+@media(max-width:620px){.brand small,.identity b,.title .sub{display:none}.stats{gap:9px;margin-bottom:13px}.stats article{padding:13px;gap:8px}.stats strong{font-size:18px}.stats .tile{width:28px;height:32px;border-radius:8px}.tile .icon{width:18px}.title{margin:18px 0 14px}.title .el-button{padding:0 10px}h1{font-size:22px}.tabs{gap:20px;padding:0 14px}.tabs button{height:52px}.filters{padding:14px;gap:10px}.filters .keyword{flex:auto;width:100%}.filters .el-date-editor{width:100%}.filters .channel{flex:1;min-width:108px}.filters .actions{gap:6px}.filters .el-button{padding:0 10px}.pages{padding:15px}.el-pagination{gap:3px}.el-pagination .el-select{width:95px}.el-table .el-table__cell:first-child .cell{padding-left:14px}}
+@media(max-width:380px){.stats .tile{display:none}.title .el-button .icon{display:none}}
+.mobile-list,.mobile-dates{display:none}
+@media(max-width:620px){
+  .panel>.el-table,.filters>.el-date-editor{display:none}
+  .mobile-list{display:block}
+  .mobile-list button{width:100%;border:0;border-top:1px solid var(--line);background:white;display:block;padding:14px;text-align:left;color:inherit}
+  .mobile-list .flex{justify-content:space-between;gap:6px}
+  .mobile-list .flex+.flex{margin-top:10px}
+  .mobile-list .item b{font-size:13px}
+  .mobile-list .item{gap:8px}
+  .mobile-list .sub{font-size:11px}
+  .mobile-dates{display:flex;width:100%;align-items:center;gap:8px;color:var(--muted)}
+  .mobile-dates input{width:0;flex:1;border:1px solid var(--el-border-color);border-radius:8px;background:white;padding:8px;color:#556377;min-width:0;font:inherit}
+}
+.filters .el-date-editor{min-height:38px}
+.filters .el-form-item.channel{flex:0 1 170px}
+@media(max-width:620px){.filters .el-form-item.channel,.filters .el-form-item.keyword{flex:1 1 100%;min-width:0}}
+</style>
+<link rel="stylesheet" href="/assets/compact.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<linearGradient id="black" x2="1" y2="1"><stop stop-color="#687080"/><stop offset="1" stop-color="#121a22"/></linearGradient>
+<linearGradient id="silver" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#bcc8d7"/></linearGradient>
+<symbol id="headset" viewBox="0 0 64 64">
+<rect width="64" height="64" fill="#e9ebee"/><g transform="rotate(20 32 32)"><path d="M13 37V26a19 19 0 0 1 38 0v11" fill="none" stroke="#2f3846" stroke-width="5"/><g fill="url(#black)" stroke="#1d2633" stroke-width="2"><rect x="8" y="29" width="15" height="24" rx="7"/><rect x="41" y="29" width="15" height="24" rx="7"/></g><path d="M19 32v17M45 32v17" stroke="#818a98" stroke-width="2"/></g></symbol>
+<symbol id="keyboard" viewBox="0 0 64 64">
+<rect width="64" height="64" fill="#e1e7f0"/><g transform="rotate(-22 32 32)"><rect x="4" y="21" width="56" height="28" rx="4" fill="#8994a4"/><rect x="4" y="18" width="56" height="28" rx="4" fill="url(#silver)"/><path d="M8 23H56M8 29H56M8 35H56M8 41H56" stroke="#fff" stroke-dasharray="5 1" stroke-width="5"/><path d="M8 23h5M50 35h5" stroke="#5789be" stroke-width="5"/></g></symbol>
+<symbol id="camera" viewBox="0 0 64 64">
+<rect width="64" height="64" fill="#efeae4"/><g transform="rotate(10 32 32)"><rect x="8" y="17" width="48" height="32" rx="5" fill="url(#black)"/><path d="M8 26V16H24L27 11H40L43 16H56V26Z" fill="url(#silver)"/><circle cx="34" cy="33" r="15" fill="#27313e" stroke="#919ba8" stroke-width="3"/><circle cx="34" cy="33" r="10" fill="#11161c" stroke="#56616f"/><circle cx="34" cy="33" r="6" fill="#243c52"/><circle cx="31" cy="30" r="2" fill="#aecfe1"/></g></symbol>
+<symbol id="watch" viewBox="0 0 64 64"><rect width="64" height="64" fill="#e3ebf4"/><g transform="rotate(26 32 32)"><rect x="21" y="2" width="22" height="60" rx="8" fill="url(#black)"/><rect x="15" y="15" width="34" height="34" rx="9" fill="#0c1621" stroke="#666e7e" stroke-width="3"/><circle cx="32" cy="32" r="11" stroke="#6fdaf3" stroke-dasharray="54 16" fill="none" stroke-width="3"/><path d="M32 24V32L38 35" stroke="white" stroke-width="2"/></g></symbol>
+<pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#243e39"/></pattern>
+<symbol id="speaker" viewBox="0 0 64 64"><rect width="64" height="64" fill="#e0ede8"/><g transform="rotate(-15 32 32)"><rect x="10" y="15" width="44" height="36" rx="9" fill="#35564e"/><rect x="10" y="12" width="44" height="36" rx="9" fill="#729787"/><rect x="13" y="17" width="38" height="28" rx="6" fill="url(#mesh)"/><rect x="27" y="28" width="10" height="6" rx="1" fill="#f4c188"/></g></symbol>
+<symbol id="mouse" viewBox="0 0 64 64"><rect width="64" height="64" fill="#e9e8f1"/><g transform="rotate(32 32 32)"><rect x="16" y="8" width="32" height="50" rx="16" fill="#a6b0be"/><rect x="16" y="6" width="32" height="49" rx="16" fill="url(#silver)"/><path d="M32 6V30" stroke="#b4bfca"/><rect x="30" y="14" width="4" height="10" rx="2" fill="#596578"/></g></symbol>
+</defs></svg>
+<div id="app" v-cloak></div>
+<script type="text/x-template" id="orders-template">
+<header v-if="!embedded"><div class="wrap">
+  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" width="22"><path d="M5 20V4L19 20V4" stroke="white" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>NiceTool<small>电商运营工作台</small></div>
+  <div class="identity"><span class="badge c3">模拟数据</span><b>林</b></div>
+</div></header>
+<main class="wrap">
+  <div class="title"><div class="flex"><h1>订单查询</h1><span class="sub">最近 30 天的模拟订单</span></div>
+    <div class="actions">
+      <el-button @click="refresh" :loading="busy"><glyph name="refresh"/>刷新</el-button>
+      <el-button type="primary" @click="download" :disabled="!data.total || busy"><glyph name="download"/>导出 CSV</el-button>
+    </div>
+  </div>
+  <div class="stats">
+    <article v-for="m in metrics" :key="m.label" :class="'c'+m.color">
+      <div class="tile"><glyph :name="m.icon"/></div>
+      <div><label>{{t(m.label)}}</label><strong>{{m.value}}</strong></div>
+    </article>
+  </div>
+  <section class="panel">
+    <div class="tabs" aria-label="订单状态">
+      <button v-for="state in ['',...data.states]" :key="state" :aria-pressed="status===state" :class="{active:status===state}" @click="selectState(state)">{{t(state)||'全部订单'}}<span>{{state ? data.counts[state]||0 : data.count}}</span></button>
+    </div>
+    <el-form class="filters nt-filters" label-position="top" @submit.prevent>
+      <el-form-item class="keyword floating" :class="{populated:!!form.keyword}" label="搜索订单号、商品名称、客户或手机号">
+        <el-input v-model="form.keyword" clearable @clear="search" @keyup.enter="search"></el-input>
+      </el-form-item>
+      <el-date-picker v-model="form.period" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" range-separator="至" :shortcuts="shortcuts" unlink-panels></el-date-picker>
+      <div class="mobile-dates"><input type="date" aria-label="开始日期" :value="form.period?.[0]" @input="setDate(0,$event.target.value)">至<input type="date" aria-label="结束日期" :value="form.period?.[1]" @input="setDate(1,$event.target.value)"></div>
+      <el-form-item class="channel floating" :class="{populated:!!form.channel}" label="全部渠道">
+      <el-select v-model="form.channel" clearable>
+        <el-option v-for="c in data.channels" :key="c" :value="c" :label="c"/>
+      </el-select></el-form-item>
+      <div class="actions"><el-button type="primary" @click="search" :disabled="busy">查询</el-button><el-button @click="reset">重置</el-button></div>
+    </el-form>
+    <el-table ref="table" :data="data.rows" v-loading="busy" row-key="id" @row-click="open" @sort-change="sortRows" :default-sort="{prop:'created',order:'descending'}">
+      <el-table-column label="商品信息" min-width="254"><template #default="{row}"><product :order="row"/></template></el-table-column>
+      <el-table-column prop="id" label="订单号" min-width="158"/>
+      <el-table-column label="客户" min-width="118"><template #default="{row}">{{row.customer}}<div class="sub">{{row.phone}}</div></template></el-table-column>
+      <el-table-column label="销售渠道" prop="channel" min-width="108"/>
+      <el-table-column label="订单金额" prop="amount" sortable="custom" min-width="125" align="right"><template #default="{row}"><span class="money">{{money(row.amount)}}</span></template></el-table-column>
+      <el-table-column label="订单状态" min-width="115" align="center"><template #default="{row}"><span :class="'badge c'+data.states.indexOf(row.status)">{{t(row.status)}}</span></template></el-table-column>
+      <el-table-column label="下单时间" prop="created" sortable="custom" min-width="160"/>
+      <el-table-column label="操作" width="76" align="center" fixed="right"><template #default="{row}"><el-button link type="primary" @click.stop="open(row)">详情</el-button></template></el-table-column>
+      <template #empty><el-empty :image-size="76" description="没有匹配的订单"><el-button @click="reset">清除筛选</el-button></el-empty></template>
+    </el-table>
+    <div class="mobile-list" v-loading="busy">
+      <button v-for="row in data.rows" :key="row.id" @click="open(row)">
+        <div class="flex"><span class="sub">{{row.id}} · {{row.customer}}</span><span :class="'badge c'+data.states.indexOf(row.status)">{{t(row.status)}}</span></div>
+        <div class="flex"><product :order="row"/><span class="money">{{money(row.amount)}}</span></div>
+        <div class="flex sub">{{row.channel}} · {{row.created}}<span style="color:var(--el-color-primary)">订单详情 ›</span></div>
+      </button>
+      <el-empty v-if="!data.total" :image-size="60" description="没有匹配的订单"><el-button @click="reset">清除筛选</el-button></el-empty>
+    </div>
+    <div class="pages"><span>共 {{data.total}} 条订单</span>
+      <el-pagination background :total="data.total" :current-page="page" :page-size="size" :page-sizes="[10,20,50]" :pager-count="5" layout="sizes, prev, pager, next" @update:current-page="go" @update:page-size="resize"/>
+    </div>
+  </section>
+</main>
+<el-drawer v-model="drawer" size="min(460px,100vw)" title="订单详情">
+  <div v-if="detail" class="detail">
+    <div class="title" style="margin:0 0 24px"><span class="number">{{detail.id}}</span><span :class="'badge c'+data.states.indexOf(detail.status)">{{t(detail.status)}}</span></div>
+    <product :order="detail"/>
+    <dl><dt>商品单价</dt><dd>{{money(detail.price)}}</dd><dt>购买数量</dt><dd>{{detail.qty}}</dd></dl>
+    <h3>客户信息</h3>
+    <dl><dt>客户姓名</dt><dd>{{detail.customer}}</dd><dt>手机号</dt><dd>{{detail.phone}}</dd><dt>收货城市</dt><dd>{{detail.city}}</dd></dl>
+    <h3>交易信息</h3>
+    <dl><dt>销售渠道</dt><dd>{{detail.channel}}</dd><dt>下单时间</dt><dd>{{detail.created}}</dd><dt>支付状态</dt><dd>{{payment(detail.status)}}</dd></dl>
+    <div class="total">订单金额<b>{{money(detail.amount)}}</b></div>
+  </div>
+</el-drawer>
+</script>
+<script>
+const {ref,computed}=Vue
+const en=(window.NiceTool?.language||navigator.language).startsWith('en')
+const labels={
+ 电商运营工作台:'Store operations',模拟数据:'Sample data',订单查询:'Orders',最近:'Last ',天的模拟订单:' days of sample data',
+ 刷新:'Refresh',导出:'Export',订单总数:'Total orders',实收金额:'Paid amount',待发货:'To ship',已完成:'Completed',
+ 全部订单:'All orders',待付款:'Pending',运输中:'Shipped',已取消:'Cancelled',搜索订单号:'Search orders',商品名称:'products',
+ 客户或手机号:'customers or phones',开始日期:'Start date',结束日期:'End date',至:'to',全部渠道:'All channels',
+ 查询:'Search',重置:'Reset',商品信息:'Product',订单号:'Order ID',客户:'Customer',销售渠道:'Channel',订单金额:'Amount',
+ 订单状态:'Status',下单时间:'Created',操作:'Action',详情:'Details',没有匹配的订单:'No matching orders',清除筛选:'Clear filters',
+ 订单详情:'Order details',共:'Total',条订单:'orders',商品单价:'Unit price',购买数量:'Quantity',客户信息:'Customer',
+ 客户姓名:'Name',手机号:'Phone',收货城市:'City',交易信息:'Transaction',支付状态:'Payment',未付款:'Unpaid',已付款:'Paid'
+}
+const t=s=>en?(labels[s]||s):s
+const template=document.querySelector('#orders-template').textContent
+if(en){document.documentElement.lang='en';document.title='Orders · NiceTool'}
+const money=value=>'¥'+value.toLocaleString('zh-CN',{minimumFractionDigits:2})
+const icons={
+  search:'M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
+  refresh:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  orders:'M8 5H5v16h14V5h-3M9 3h6v4H9ZM9 11h6m-6 5h4',
+  wallet:'M20 8V6H5a2 2 0 0 1 0-4h12v4M3 4v14q0 2 2 2h15V9M21 11h-5a2 2 0 0 0 0 4h5Z',
+  box:'M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M8 4l9 5v4',
+  check:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7 12l3 3 7-7'
+}
+const app=Vue.createApp({
+  template:en?template.replace(/[一-龥]+/g,t).replaceAll("、",", "):template,
+  setup(){
+    const blank=()=>({keyword:'',channel:'',period:null})
+    const form=ref(blank()),status=ref(''),page=ref(1),size=ref(10),table=ref()
+    const data=ref({rows:[],states:[],counts:{},channels:[],count:0,total:0,paid:0})
+    const busy=ref(false),drawer=ref(false),detail=ref(null)
+    let applied={},sort='created',descending=true,sequence=0,viewId=0
+    const metrics=computed(()=>[
+      {label:'订单总数',icon:'orders',color:1,value:data.value.count},
+      {label:'实收金额',icon:'wallet',color:3,value:money(data.value.paid)},
+      {label:'待发货',icon:'box',color:0,value:data.value.counts['待发货']||0},
+      {label:'已完成',icon:'check',color:2,value:data.value.counts['已完成']||0}
+    ])
+    const shortcuts=[1,7,30].map(n=>({text:en?(n===1?'Today':'Last '+n+' days'):n===1?'今天':'近'+n+'天',value(){
+      const end=new Date(data.value.today+'T00:00:00'),start=new Date(end)
+      start.setDate(start.getDate()-n+1)
+      return [start,end]
+    }}))
+    const url=()=>'/api/orders?'+new URLSearchParams({...applied,status:status.value,page:page.value,size:size.value,sort,descending})
+    async function request(path){
+      const response=await fetch(path,{cache:'no-store'})
+      if(!response.ok)throw new Error('请求失败，请重试')
+      return response.json()
+    }
+    async function load(){
+      const id=++sequence
+      busy.value=true
+      try{
+        const result=await request(url())
+        if(id===sequence)data.value=result
+      }catch(e){if(id===sequence)ElementPlus.ElMessage.error(e.message)}
+      finally{if(id===sequence)busy.value=false}
+    }
+    function go(n){page.value=n;load()}
+    function resize(n){size.value=n;go(1)}
+    function selectState(s){status.value=s;go(1)}
+    function setDate(i,value){
+      const range=[...(form.value.period||['',''])]
+      range[i]=value
+      form.value.period=range
+    }
+    function search(){
+      const {keyword,channel,period}=form.value
+      applied={keyword:keyword.trim(),channel:channel||''}
+      if(period?.[0])applied.start=period[0]
+      if(period?.[1])applied.end=period[1]
+      go(1)
+    }
+    function sortRows({prop,order}){
+      sort=order?prop:'created'
+      descending=order!=='ascending'
+      go(1)
+    }
+    function reset(){
+      form.value=blank();status.value='';sort='created';descending=true
+      table.value.sort('created','descending')
+      search()
+    }
+    async function open(row){
+      const id=++viewId
+      try{
+        const order=await request('/api/orders/'+row.id)
+        if(id===viewId){detail.value=order;drawer.value=true}
+      }catch(e){ElementPlus.ElMessage.error(e.message)}
+    }
+    function download(){fetch(url()+'&export=true').then(r=>r.blob()).then(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='orders.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)})}
+    async function refresh(){await load()}
+    load()
+    return {embedded:!!window.NiceTool,t,payment:s=>t(['待付款','已取消'].includes(s)?'未付款':'已付款'),setDate,form,status,page,size,data,metrics,shortcuts,busy,drawer,detail,table,money,go,resize,selectState,search,sortRows,reset,open,download,refresh}
+  }
+})
+app.component('glyph',{props:['name'],setup(){return {icons}},template:'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[name]"/></svg>'})
+app.component('product',{props:['order'],template:`<div class="item"><svg class="art" viewBox="0 0 64 64" aria-hidden="true"><use :href="'#'+order.sku"/></svg><div><b>{{order.name}}</b><div class="sub">{{order.spec}} × {{order.qty}}</div></div></div>`})
+app.use(ElementPlus,{locale:en?undefined:ElementPlusLocaleZhCn}).mount('#app')
+</script>
+</body>
+</html>

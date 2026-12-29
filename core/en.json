@@ -1,4 +1,5 @@
 {
+  "在工具市场点击“发布工具”，填写工具标识，粘贴或导入 index.html 和 server.py。先预览验证，再发布到个人项目。": "Choose Publish tool in the marketplace, enter an identifier, and paste or import index.html and server.py. Verify the preview before publishing to your personal project.",
   "NiceTool · 一站式 AI 工具平台": "NiceTool · AI tool platform",
   "一个入口，完成从需求到持续可用的全部过程": "From a request to a tool your team can use",
   "提出需求": "Describe a task",

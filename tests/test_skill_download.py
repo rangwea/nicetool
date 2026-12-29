@@ -22,9 +22,9 @@ class NiceToolSkillDownloadTest(TestCase):
             for relative in (
                 "scripts/validate-tool.py",
                 "scripts/preview_log.py",
-                "references/datasources.md",
-                "references/design-scenes.md",
-                "references/design-details.md",
+                "references/web/index.html",
+                "references/web/server.py",
+                "references/design.md",
             ):
                 self.assertIn(f"nicetool/{relative}", names)
             self.assertFalse(any("__pycache__" in name for name in names))

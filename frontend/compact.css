@@ -1,0 +1,75 @@
+/* Shared by the application and opt-in tool documents. */
+:root {
+  --app-brand: #1677ff;
+  --app-brand-hover: #0958d9;
+  --app-brand-soft: #e6f4ff;
+  --app-canvas: #f5f5f5;
+  --app-ink: #181a2a;
+  --app-ink-muted: #8c8c8c;
+  --app-border: #f0f0f0;
+  --app-field-height: 38px;
+  --app-gap: 12px;
+  --el-color-primary: var(--app-brand);
+  --el-color-primary-dark-2: var(--app-brand-hover);
+  --el-color-primary-light-9: var(--app-brand-soft);
+  --el-color-success: #059669;
+  --el-color-danger: #dc2626;
+  --el-color-warning: #d97706;
+  --el-border-radius-base: 6px;
+  --el-border-color: #d9d9d9;
+  --el-component-size: 30px;
+  --el-font-weight-primary: 400;
+}
+body.nt-tool { margin: 0; background: var(--app-canvas); color: var(--app-ink);
+  font: 14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+.nt-tool main { padding: var(--app-gap); min-width: 0; }
+.nt-tool h2 { font-size: 20px; font-weight: 500; margin: 0 0 12px; }
+.nt-panel { background: white; padding: 12px 16px; border: 1px solid var(--app-border); border-radius: 8px; }
+.nt-tool .nt-panel + .nt-panel { margin-top: 12px; }
+body :is(.el-button,.el-radio-button__inner):not(.is-link,.is-circle) {
+  box-sizing: border-box; height: 30px; min-height: 30px; padding: 3px 10px; font-size: 12px; font-weight: 400;
+}
+body .el-radio-button .el-radio-button__inner { display: inline-flex; align-items: center; }
+body .el-button--primary:not(.is-link,.is-text):hover { background:var(--app-brand-hover);border-color:var(--app-brand-hover); }
+body .el-table { --el-table-border-color: var(--app-border); --el-table-header-bg-color: #fafafa; font-size: 13px; }
+body .el-table .cell { line-height: 24px; padding: 0 12px; }
+body .el-table :is(th,td).el-table__cell { padding: 3px 0; }
+body .el-table th.el-table__cell { height: 31px; font-weight: 500; }
+body .el-table td.el-table__cell { height: 33px; }
+body .el-table .el-button.is-link { min-height: 24px; padding: 0 6px; font-size: 12px; font-weight: 400; }
+body .el-table .el-button + .el-button { margin-left: 0; }
+body .el-empty { min-height: 200px; background: white; border-radius: 8px; }
+body .el-empty__description p { font-size: 13px; }
+body .el-pagination { flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+body .el-pagination.is-background :is(button,.number) { min-width: 28px; height: 28px; border-radius: 6px; font-weight: 400; }
+body .el-pagination .el-select__wrapper { box-shadow: none; }
+body :focus-visible { outline: 2px solid var(--app-brand); outline-offset: 2px; }
+.nt-filters { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.nt-filters .floating { flex:1 1 160px; min-width:0; margin:0; }
+.nt-filters .floating:first-child { flex: 2 1 220px; }
+.nt-filters .el-select { width:100%; }
+.floating { position: relative; min-width: 0; }
+.floating .el-form-item__label {
+  position: absolute; z-index: 2; pointer-events: none; top: 10px; left: 12px;
+  font-weight: 400; font-size: 14px; line-height: 18px; color: #737373; padding: 0; margin: 0;
+  max-width: calc(100% - 32px); text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  transition: top .12s, font-size .12s;
+}
+.floating:is(.populated,:focus-within) .el-form-item__label {
+  top: 4px; font-size: 11px; line-height: 13px; height: 13px;
+}
+.floating:focus-within .el-form-item__label { color: #1677ff; }
+.floating .el-input__wrapper, .floating .el-select__wrapper, .floating .el-textarea__inner {
+  padding: 16px 12px 3px; min-height: var(--app-field-height); border-radius: 6px; font-size: 14px;
+}
+.floating .el-input__inner { height: 19px; line-height: 19px; }
+.floating .el-select__wrapper { padding-block: 14px 2px; }
+.floating .el-select__suffix, .floating .el-input__suffix { transform: translateY(-6px); }
+.floating .el-textarea__inner { line-height: 19px; }
+.floating .el-select__placeholder.is-transparent { visibility: hidden; }
+body .el-button:not(.is-link,.is-circle) { height:30px; font-size:12px; }
+body .el-table .el-button:not(.is-circle) { height:24px; min-height:24px; padding:0 6px; }
+body .el-table .el-button.is-circle { width:24px; height:24px; padding:0; }
+.nt-summary { display:flex; flex-wrap:wrap; background:white; border-radius:8px; overflow:hidden; }
+.nt-summary > * { flex:1 1 120px; padding:12px 16px; border-inline-start:1px solid var(--app-border); }
+.nt-summary > :first-child { border:0; }

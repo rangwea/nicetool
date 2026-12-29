@@ -41,7 +41,7 @@ Use `--config` or `NICETOOL_CONFIG` for a custom configuration path. Use
 
 ```bash
 python "$NICETOOL_SKILL_ROOT/scripts/tool-cli.py" \
-  --env test preview demo chart --file tools/demo/chart.py
+  --env test preview demo chart --file tools/demo/chart
 
 python "$NICETOOL_SKILL_ROOT/scripts/tool-cli.py" \
   --env test publish demo chart

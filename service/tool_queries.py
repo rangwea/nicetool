@@ -10,5 +10,6 @@ def published_tools_statement():
         ToolVersion,
         (ToolVersion.tool_id == Tool.id)
         & (ToolVersion.version == Tool.current_version)
+        & Tool.filename.endswith(".nt")
         & (ToolVersion.status == "published"),
     )

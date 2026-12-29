@@ -1,4 +1,4 @@
-import { cp, mkdir } from 'node:fs/promises';
+import { cp, mkdir, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 await build({ entryPoints: ['src/index.ts'], outfile: 'dist/index.js', bundle: true,
   platform: 'node', format: 'esm', packages: 'external', sourcemap: true });
@@ -9,4 +9,5 @@ await build({ entryPoints: ['src/client.tsx'], outfile: 'dist/client.js', bundle
   external: ['react', 'react-dom', '@deepseek-ai/*'], sourcemap: true });
 
 await mkdir('assets', {recursive:true});
+await rm('assets/nicetool',{recursive:true,force:true});
 await cp('../nicetool/skills/nicetool','assets/nicetool',{recursive:true,force:true,filter:source=>!source.includes('__pycache__') && !source.endsWith('.pyc')});

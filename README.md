@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 [![AI Harness](https://img.shields.io/badge/AI-Harness-6346D9)](plugins/nicetool/skills/nicetool/SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![NiceGUI](https://img.shields.io/badge/UI-NiceGUI-5898D4)](https://nicegui.io/)
+[![Vue 3](https://img.shields.io/badge/UI-Vue_3_+_Element_Plus-42B883)](frontend/package.json)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 
 **NiceTool is an AI platform for internal tools. Describe what you need, verify it in a browser, and publish it for your team.**
@@ -17,33 +17,33 @@ An AI coding assistant can build an order lookup from a few sentences. Then some
 
 **As AI speeds up coding, the bottleneck for internal tools shifts to test environments and deployment.**
 
-With NiceTool, teams deploy a shared runtime and configure data sources and project access up front. New tools reuse that setup. Here’s how the AI Harness takes the order lookup from draft to release.
+Deploy one shared runtime. The AI Harness guides an order lookup from a two-file draft through a testable preview to a team workspace.
 
 - **Share a preview link.** After static checks pass, the agent creates a preview. Support staff can filter orders and verify details in a browser without installing Python.
-- **Retest at the same URL.** If a filter returns the wrong orders, the agent can inspect preview logs, revise the code, and update the same preview. Testers refresh the page and try again.
+- **Retest at the same URL.** An open preview reloads automatically when either file changes.
 - **Publish after verification.** Confirm the target project and authorize the release. Members with access can open the published version in the marketplace. Each tool runs on the shared platform, with version history and rollback available.
 
-[AI Harness](#how-the-ai-harness-works) · [Chat](#ai-conversations-inside-a-tool) · [Model settings](#configure-the-shared-ai-model) · [AI workbench](#ai-workbench-for-creators) · [Deployment](#deploy-your-own-platform)
+[AI Harness](#how-the-ai-harness-works) · [Chat](#ai-chat) · [Model settings](#configure-the-shared-ai-model) · [AI workbench](#ai-workbench-for-creators) · [Deployment](#deploy-your-own-platform)
 
 ## See NiceTool in action
 
-![NiceTool home page](docs/assets/en/home.png)
+![Tool editor and preview](docs/assets/en/home.png)
 
 ### Preview and verify
 
-The [order lookup example](examples/demo/order_lookup.py) generates 47 sample orders in SQLite. Filter by **Flagged** and check that 24 orders match. Open a row to inspect its details.
+The [order demo](examples/vue-orders/) includes 428 sample orders. Select **To ship** for 51 matches. Inspect an order or export the results as CSV.
 
 ![Filtered sample orders](docs/assets/en/orders.png)
 
 ### Find tools in the marketplace
 
-Search by keyword, project, or tag. Switch between cards and a table, or open My Tools to publish an update. The AI actions appear when a workbench is configured.
+Search by project, tool name or tag. Choose **Edit** to revise your own tool.
 
-![Marketplace with the two sample tools](docs/assets/en/market.png)
+![Marketplace](docs/assets/en/market.png)
 
 ### Open tools in a team workspace
 
-Administrators group tools into menus and choose who can see each workspace. Open orders and sales in separate tabs. Switching tabs keeps filters and page numbers. Closing a tab releases its state. Project permissions still control which tools you can run.
+Under **Admin → Workspaces**, create a workspace and a group, then add tools. Switching tabs preserves filters and page numbers. Closing a tab releases its page state. Project access is also required.
 
 ![Order lookup in the sales workspace](docs/assets/en/workspace.png)
 
@@ -59,7 +59,7 @@ Administrators group tools into menus and choose who can see each workspace. Ope
 
 ```mermaid
 flowchart LR
-    A[Describe the task] --> B[Find tools and context] --> C[Write or edit Python]
+    A[Describe the task] --> B[Find tools and context] --> C[Edit HTML and Python]
     C --> D[Static checks] --> E[Preview and verify]
     E -->|Logs and feedback| C
     E -->|Authorized release| F[Tool marketplace]
@@ -67,27 +67,27 @@ flowchart LR
 
 The [NiceTool Skill](plugins/nicetool/skills/nicetool/SKILL.md) gives the agent templates, validation rules, and a [release workflow](plugins/nicetool/skills/nicetool/references/lifecycle.md). A failed check sends the draft back for edits. After a successful check, open the preview, exercise the controls, and use the logs to diagnose failures. Publishing requires separate authorization.
 
-Tools can also include AI features. The [chat module](core/capabilities/ai.py) uses Pydantic AI Harness to compact long conversations and Pydantic AI to limit model requests and tool calls per turn.
+Platform [AI chat](core/capabilities/ai.py) uses Pydantic AI Harness with an administrator-configured model.
 
-### AI conversations inside a tool
+### AI chat
 
-In the [sales assistant](examples/demo/ai_chat.py), select December and ask “What were total sales this month?” Then switch to November and ask “How much higher were December sales?” The assistant responds in the selected language. Check the figures against the three stores shown on screen. December totals ¥320,000 and November totals ¥280,000, a difference of ¥40,000.
+Choose **AI chat** in the navigation bar. Share only information approved for the model provider.
 
-![Sales assistant with the month selector, store totals, and suggested questions](docs/assets/en/chat.png)
+The [sales assistant](examples/ai-chat) supports follow-up questions across months, streaming, stopping and clearing a conversation. The [order lookup example](examples/order-lookup) keeps the original 47 sample orders, status filter, pagination and details.
 
-The tool passes the selected month and store totals to `ai.chat_panel` through `context_provider` on each turn. The conversation supports streaming, follow-up questions, cancellation, and clearing history. Only pass data the user may share with the configured model provider.
+![AI chat](docs/assets/en/chat.png)
 
 ### Configure the shared AI model
 
-1. Open [Administration](http://127.0.0.1:8000/admin) → **AI models**. Choose DeepSeek or an OpenAI-compatible provider and enter its API base URL and key.
-2. Fetch the model list or type a model ID and press Enter. Test the connection with the current form values. Fetching and testing do not save changes.
+1. Go to [Admin](http://127.0.0.1:8000/admin) → **Model**. Select DeepSeek or an OpenAI-compatible provider and enter the API base URL and key.
+2. Enter the model ID and choose **Test** to verify connectivity.
 3. Enable the shared model and save. New requests use the saved settings. The server keeps the provider key encrypted with a key derived from `STORAGE_SECRET`.
 
 ![Shared model settings with provider, API base URL, model ID, and connection test](docs/assets/en/model.png)
 
 ### AI workbench for creators
 
-The optional [dsh workbench](plugins/dsh-nicetool/README.md) lets creators search for existing tools or draft new ones. From the marketplace, choose **Find with AI** or **Create with AI**. Review the prefilled request before sending it. Search results link to tools and describe their inputs and limitations.
+In hosted mode, choose **Find with AI** or **Create with AI** in the marketplace to search for tools or create drafts in the [dsh workbench](plugins/dsh-nicetool/README.md).
 
 ![New session in the hosted AI workbench](docs/assets/en/workbench.png)
 
@@ -107,13 +107,41 @@ The Docker image includes dsh. To enable hosted mode, add `-e DSH_ENABLED=true -
 - **AI-assisted creation** — Turn natural-language requirements into tools with the NiceTool Skill, then refine and debug them through follow-up requests.
 - **Publishing workflow** — Preview and verify tools before publishing, with version history, rollback, and logs.
 - **Unified tool center** — Organize tools by project and browse, search, filter, and run them in one place.
-- **Shared data resources** — Manage MySQL and MongoDB data sources, platform variables, and enums for tools to reuse.
+- **Resources** — Manage sources, variables and enums. Workers do not inherit platform credentials through the environment.
 - **Team access management** — Support built-in accounts, OIDC/OAuth2, personal tokens, and per-user project permissions.
-- **Embedded AI** — Add a chat panel to a tool and use a centrally managed model for follow-up questions.
+- **AI chat** — Access the shared model from the navigation bar.
+
+### Use managed resources in server.py
+
+Create the data source, variable and enum in Administration. Grant access by project and tool identifier in the platform environment and restart the platform. Access defaults to none. This example covers published demo/orders, including workspace sessions.
+
+```dotenv
+WORKER_RESOURCES='{"demo/orders":{"datasources":["sales_ro"],"variables":["REGION"],"enums":["OrderStatus"]}}'
+```
+
+```python
+from core.datasource_manager import db
+from core.variable_manager import variables
+from core.enum_config import enum_select_options
+
+region = variables.get("REGION")
+options = enum_select_options("OrderStatus")
+engine = db["sales_ro"]
+```
+
+MySQL returns a SQLAlchemy Engine and supports `with db.get_mysql_session("sales_ro") as session`. MongoDB returns a Database. Changes to managed values take effect on the next tool API request. Preview grants use a separate `preview:<SHA-256 of the source bundle>` key and must be renewed when the content changes.
+
+Granted code can read business credentials, including future releases under the same identifier. Trust the publishers and use read-only accounts where possible. Keep secrets out of responses, logs and model context. Workers share the platform OS account and cannot isolate malicious code.
 
 ## Try the examples
 
-After setup, open the [marketplace](http://127.0.0.1:8000/user/index) and choose **Publish tool**. Upload [order_lookup.py](examples/demo/order_lookup.py) or [ai_chat.py](examples/demo/ai_chat.py) using its filename stem as the tool ID. Use a test instance because publishing makes the tool available immediately. The order example needs no model. Configure the shared model for sales questions.
+Open the [marketplace](http://127.0.0.1:8000/user/index), create a tool named orders, and select [index.html](examples/vue-orders/index.html) and [server.py](examples/vue-orders/server.py) together. Enable **Live preview** and edit either file. After publishing on a test instance, open the tool from the marketplace or add it to a workspace as an administrator.
+
+After each completed edit, the Skill runs the following command to validate both files and upload one snapshot to the configured test preview. Publishing requires separate approval.
+
+```sh
+python3 plugins/nicetool/skills/nicetool/scripts/tool-cli.py --env test preview demo orders --file examples/vue-orders
+```
 
 ## Create your first AI tool
 
@@ -129,7 +157,7 @@ Once you have verified the tool and the target instance, publish it.
 
 > Publish the verified tool to the orders project and check its published state.
 
-After an administrator grants project access, members can open the tool from the tool center. End users do not need a development environment or programming experience. Publishing requires the appropriate permissions. See [development task examples](plugins/nicetool/skills/nicetool/references/scenes.md) for more prompts.
+After an administrator grants project access, members can open the tool from the tool center. End users do not need a development environment or programming experience. Publishing requires the appropriate permissions. See [development task examples](plugins/nicetool/skills/nicetool/references/web/) for more prompts.
 
 ## Deploy your own platform
 
@@ -174,7 +202,7 @@ Press Ctrl+C to stop following logs. The containers keep running. The `nicetool-
 
 ### Local development
 
-Install Python 3.13, uv, and MySQL 8. As a MySQL administrator, create a database and account. Replace the placeholder with a random hexadecimal password.
+Install Node.js, Python 3.13, uv, and MySQL 8. As a MySQL administrator, create a database and account. Replace the placeholder with a random hexadecimal password.
 
 ```sql
 CREATE DATABASE nicetool_open CHARACTER SET utf8mb4;
@@ -186,6 +214,7 @@ For a fresh checkout without an existing `.env`, run once
 
 ```sh
 uv sync --python 3.13 --locked
+npm ci --prefix frontend --ignore-scripts
 umask 077
 cp -n .env.example .env
 uv run --no-sync python -c 'import secrets; print("STORAGE_SECRET=" + secrets.token_urlsafe(48))' >> .env
@@ -199,9 +228,9 @@ uv run --no-sync python main.py
 
 ## Language
 
-NiceTool supports English and Simplified Chinese. The language button on the sign-in page and in the app saves your choice in this browser. If no choice is saved, NiceTool checks your browser preferences and then falls back to `NICEGUI_LANGUAGE` (default `zh-CN`). Switching languages reloads the page. Save unfinished work first.
+NiceTool supports English and Simplified Chinese. The language button on the sign-in page and in the app saves your choice in this browser. If no choice is saved, NiceTool checks your browser preferences and then falls back to `DEFAULT_LANGUAGE` (default `zh-CN`). Switching languages reloads the page. Save unfinished work first.
 
-Tool names, workspace names and business data stay as entered. For new tools, use `tr` from [core.i18n](core/i18n.py) with entries in the [English catalog](core/en.json).
+Business data and tool names stay as entered. Tools can read window.NiceTool.language.
 
 ## First sign-in
 
@@ -224,12 +253,12 @@ python3 -m http.server 8088 --bind 127.0.0.1 --directory website
 ## Documentation
 
 - [Platform guide](http://127.0.0.1:8000/guide) · [API](http://127.0.0.1:8000/docs) · [Skill installation](http://127.0.0.1:8000/docs/install)
-- [Tool patterns](plugins/nicetool/skills/nicetool/references/scenes.md) · [Workspace lifecycle](plugins/nicetool/skills/nicetool/references/workspace.md) · [Data sources](plugins/nicetool/skills/nicetool/references/datasources.md)
-- [AI workbench](plugins/dsh-nicetool/README.md) · [Chat API](core/capabilities/ai.py) · [Model settings](public/admin/ai_model.py)
+- [Tool patterns](plugins/nicetool/skills/nicetool/references/web/) · [Workspace lifecycle](plugins/nicetool/skills/nicetool/references/workspace.md) · [UI design](plugins/nicetool/skills/nicetool/references/design.md)
+- [AI workbench](plugins/dsh-nicetool/README.md) · [Chat API](core/capabilities/ai.py) · [Model settings](public/api/ai_model_api.py)
 
 ## Developer notes
 
-The platform uses Python, NiceGUI, FastAPI, and MySQL. Tool source versions are stored in the database, and `tools/` is a rebuildable runtime cache. Tool code executes within the service process, so publishing permissions should be granted to trusted developers.
+This branch runs two-file web tools using Vue 3, Element Plus and FastAPI. MySQL versions both files together. The .nt files in tools/ are rebuildable. Rewrite and republish legacy single-file tools. Python workers use Unix sockets on Linux or macOS and run under the platform OS account. Run trusted code only. See the [runtime contract](design.md).
 
 - Back up `STORAGE_SECRET`. Sessions and AI credential encryption depend on it. Keep secrets out of version control.
 - Local accounts are the default. For OIDC or OAuth 2.0, see `AUTH_PROVIDER_PROFILE` in [Settings](core/settings.py) and the [environment template](.env.example).
@@ -246,7 +275,7 @@ Issue reports, documentation improvements, and focused code changes are welcome.
 
 ## Topics
 
-`python` · `nicegui` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools`
+`python` · `vue3` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools`
 
 ## License
 

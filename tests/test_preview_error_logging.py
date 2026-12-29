@@ -1,53 +1,11 @@
-import asyncio
-import tempfile
+import json
 import unittest
-from contextlib import nullcontext
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from public.client import preview
 from service import preview_service
 
 
 class PreviewErrorLoggingTest(unittest.TestCase):
-    def test_event_callback_exception_is_written_to_preview_log(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            preview_file = Path(temp_dir) / "preview.py"
-            preview_file.write_text("def main():\n    pass\n", encoding="utf-8")
-
-            preview_logger = MagicMock()
-            callback_handlers = []
-
-            with (
-                patch.object(
-                    preview, "get_preview_file", return_value=str(preview_file)
-                ),
-                patch.object(
-                    preview, "get_preview_logger", return_value=preview_logger
-                ),
-                patch.object(preview, "render_tool_shell", return_value=nullcontext()),
-                patch.object(preview, "setup_preview_logging") as setup_logging,
-                patch.object(
-                    preview.ui,
-                    "on_exception",
-                    side_effect=lambda handler: callback_handlers.append(handler),
-                ),
-            ):
-                asyncio.run(preview._render_preview("fixed.demo.chart", "demo/chart"))
-
-            setup_logging.assert_called_once_with(
-                "fixed.demo.chart", "preview_fixed_demo_chart"
-            )
-            self.assertEqual(len(callback_handlers), 1)
-
-            error = RuntimeError("button failed")
-            callback_handlers[0](error)
-
-            preview_logger.opt.assert_called_once_with(exception=error)
-            preview_logger.opt.return_value.error.assert_called_once_with(
-                "预览事件回调执行失败: RuntimeError: button failed"
-            )
-
     def test_syntax_error_during_upload_is_written_to_preview_log(self):
         preview_logger = MagicMock()
 
@@ -56,7 +14,7 @@ class PreviewErrorLoggingTest(unittest.TestCase):
         ):
             result = preview_service.save_preview(
                 preview_key="fixed.demo.broken",
-                content="def main(:\n    pass",
+                content=json.dumps({"index.html":"<html>", "server.py":"def broken(:"}),
                 preview_type="fixed",
                 url="/client/tool/demo/broken",
                 username="demo",

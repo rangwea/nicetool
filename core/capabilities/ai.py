@@ -22,7 +22,6 @@ from pydantic_ai_harness import (
 
 from core.i18n import tr
 from core.logger import get_logger
-from core.settings import settings
 from service import ai_model_service as models
 
 logger = get_logger(__name__)
@@ -34,17 +33,6 @@ class ChatError(Exception):
 
 @asynccontextmanager
 async def _model():
-    if settings.auth_enabled:
-        from nicegui import ui
-
-        from core.auth.connection import authenticate_connection
-
-        request = ui.context.client.request
-        user = await asyncio.to_thread(
-            authenticate_connection, request, allow_bearer=False
-        )
-        if not user or not user.is_active or user.must_change_password:
-            raise ChatError(tr("请先登录后使用 AI 对话"))
     config = await asyncio.to_thread(models.read_config)
     _, key = models.connection(config)
     async with AsyncClient(
@@ -87,6 +75,10 @@ class ChatSession:
         self.tools = tuple(tools)
         self._history = []
         self._busy = False
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
 
     def clear(self):
         if self._busy:
@@ -165,102 +157,3 @@ def session(**kwargs) -> ChatSession:
 
 async def chat(prompt: str, **kwargs) -> str:
     return await session(**kwargs).chat(prompt)
-
-
-def chat_panel(*, title=None, suggestions=(), **kwargs):
-    """Mount a private conversation in the current NiceGUI slot."""
-    if title is None:
-        title = tr("AI 对话")
-    from nicegui import ui
-
-    conversation = session(**kwargs)
-    task = None
-
-    def clear():
-        conversation.clear()
-        history.clear()
-        welcome.set_visibility(True)
-        status.set_text(tr("新对话"))
-
-    def stop():
-        if task and not task.done():
-            task.cancel()
-
-    async def send():
-        nonlocal task
-        question = (entry.value or "").strip()
-        if not question or task:
-            return
-        task = asyncio.current_task()
-        entry.set_value("")
-        welcome.set_visibility(False)
-        status.set_text(tr("正在生成…"))
-        for button in (submit, reset, entry):
-            button.disable()
-        cancel.set_visibility(True)
-        with history:
-            ui.label(question).classes(
-                "self-end bg-blue-50 rounded-lg px-3 py-2 whitespace-pre-wrap break-words max-w-full"
-            )
-            answer = ui.markdown("…").classes("w-full break-words")
-
-        def update(text):
-            if not answer.is_deleted:
-                answer.set_content(text)
-                scroll.scroll_to(percent=1)
-
-        try:
-            text = await conversation.chat(question, on_update=update)
-            update(text)
-            if not status.is_deleted:
-                status.set_text(tr("已完成"))
-        except asyncio.CancelledError:
-            if not answer.is_deleted:
-                answer.set_content(tr("已停止生成"))
-                status.set_text(tr("已停止"))
-                entry.set_value(question)
-            raise
-        except ChatError as exc:
-            if not answer.is_deleted:
-                answer.set_content(str(exc))
-                status.set_text(tr("未完成"))
-                entry.set_value(question)
-        finally:
-            task = None
-            if not entry.is_deleted:
-                cancel.set_visibility(False)
-                for button in (submit, reset, entry):
-                    button.enable()
-
-    class ChatCard(ui.card):
-        def _handle_delete(self):
-            stop()
-            super()._handle_delete()
-
-    with ChatCard().classes("w-full gap-3").props("flat bordered") as panel:
-        with ui.row().classes("w-full items-center gap-2"):
-            ui.icon("auto_awesome", color="primary")
-            ui.label(title).classes("text-base font-semibold")
-            ui.space()
-            status = ui.label(tr("新对话")).classes("text-xs text-gray-500")
-            reset = ui.button(tr("清空对话"), on_click=clear).props("flat dense")
-        ui.separator()
-        with ui.scroll_area().classes("w-full h-80") as scroll:
-            with ui.column().classes("w-full items-center py-10 gap-3") as welcome:
-                ui.label(tr("想了解什么？")).classes("text-lg font-medium")
-                for suggestion in suggestions:
-                    ui.button(
-                        suggestion, on_click=lambda _, s=suggestion: entry.set_value(s)
-                    ).props("outline no-caps")
-            history = ui.column().classes("w-full gap-3")
-        with ui.row().classes("w-full items-center gap-2"):
-            entry = (
-                ui.input(placeholder=tr("输入问题，按回车发送"))
-                .props("outlined dense maxlength=8000")
-                .classes("flex-1")
-            )
-            entry.on("keydown.enter", send)
-            cancel = ui.button(tr("停止生成"), on_click=stop).props("outline")
-            cancel.set_visibility(False)
-            submit = ui.button(tr("发送"), on_click=send)
-    return panel

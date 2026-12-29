@@ -51,7 +51,7 @@ def _format_datetime(value: datetime | None) -> str | None:
 
 
 def _tool_name(filename: str) -> str:
-    return filename[:-3] if filename.endswith(".py") else filename
+    return filename[:-3] if filename.endswith(".nt") else filename
 
 
 def _truncate_text(value: str, limit: int = 48) -> str:

@@ -59,6 +59,7 @@ def _published_query(user):
         ToolVersion,
         (ToolVersion.tool_id == Tool.id)
         & (ToolVersion.version == Tool.current_version)
+        & Tool.filename.endswith(".nt")
         & (ToolVersion.status == "published"),
     )
     projects = allowed_projects(user)
@@ -70,7 +71,7 @@ def _published_query(user):
 def _find(session, user, project: str, name: str, *, lock=False):
     statement = _published_query(user).where(
         Tool.project == project,
-        Tool.filename == f"{name}.py",
+        Tool.filename == f"{name}.nt",
     )
     if lock:
         statement = statement.with_for_update()

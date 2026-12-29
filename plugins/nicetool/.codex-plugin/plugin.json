@@ -1,6 +1,6 @@
 {
   "name": "nicetool",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Create, preview, publish, inspect, and troubleshoot NiceTool tools from Codex.",
   "author": {
     "name": "NiceTool Team"
@@ -9,7 +9,7 @@
   "interface": {
     "displayName": "NiceTool",
     "shortDescription": "Manage the complete NiceTool tool lifecycle.",
-    "longDescription": "Create compact single-file NiceTool tools, preview and debug them, publish approved versions, inspect projects and data sources, and read runtime logs.",
+    "longDescription": "Create NiceTool web tools with index.html and server.py, preview and debug them, publish approved versions, inspect projects and data sources, and read runtime logs.",
     "developerName": "NiceTool Team",
     "category": "Productivity",
     "capabilities": [

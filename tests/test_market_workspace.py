@@ -1,3 +1,4 @@
+from web_fixture import bundle
 import tempfile
 from unittest.mock import patch
 
@@ -102,7 +103,7 @@ class MarketWorkspaceTests(OperationsTests):
             patch.object(tool_api, "actor_from_request", return_value=system_actor()),
         ):
             url = "/api/tools/one/tool_1/publish"
-            body = {"expected_version": "v1", "content": "def main(): return 123"}
+            body = {"expected_version": "v1", "content": bundle()}
             first = client.post(url, json=body)
             self.assertEqual(first.status_code, 200)
             self.assertEqual(first.json()["version"], "v2")
@@ -119,7 +120,7 @@ class MarketWorkspaceTests(OperationsTests):
         user = self.get_user(1)
         def publish(base, value):
             return market_service.publish(user, MarketPublish(
-                name="sample", content=f"def main(): return {value}", expected_version=base
+                name="sample", content=bundle(f"app = FastAPI()\nvalue = {value}"), expected_version=base
             ))
 
         tid = publish("", 1)["tool_id"]
@@ -130,7 +131,7 @@ class MarketWorkspaceTests(OperationsTests):
             with self.assertRaises(HTTPException) as caught:
                 publish(base, 3)
             self.assertEqual(caught.exception.status_code, 409)
-        self.assertEqual(market_service.source(user, tid)["content"], "def main(): return 2")
+        self.assertEqual(market_service.source(user, tid)["content"], bundle("app = FastAPI()\nvalue = 2"))
         with self.session_scope() as session:
             versions = session.exec(select(ToolVersion.id).where(
                 ToolVersion.tool_id == tid).order_by(ToolVersion.id)).all()
@@ -161,7 +162,7 @@ class MarketWorkspaceTests(OperationsTests):
         event.listen(self.engine, "before_cursor_execute", fail_version_insert)
         with self.assertRaises(HTTPException) as caught:
             market_service.publish(self.get_user(1), MarketPublish(
-                name="atomic", content="def main(): pass", expected_version=""
+                name="atomic", content=bundle(), expected_version=""
             ))
         self.assertEqual(caught.exception.status_code, 503)
         with self.session_scope() as session:
@@ -186,7 +187,7 @@ class MarketWorkspaceTests(OperationsTests):
         ) as storage:
             result = admin_tool_service.rollback_tool_to_version(1, version_id)
             self.assertFalse(result["success"])
-            self.assertIn("必填参数", result["error"])
+            self.assertIn("server.py", result["error"])
             storage.assert_not_called()
 
     def test_startup_snapshot_query_and_storage_failure(self):
@@ -200,8 +201,8 @@ class MarketWorkspaceTests(OperationsTests):
         storage = tool_storage.get_tool_storage()
         self.assertEqual(storage.restore_all_current_to_local()["restored"], 2)
         self.assertEqual(len(statements), 1)
-        path = Path(self.temp.name, "one", "tool_1.py")
-        self.assertEqual(path.read_text(), "def main(): pass")
+        path = Path(self.temp.name, "one", "tool_1.nt")
+        self.assertEqual(path.read_text(), bundle())
         with patch.object(tool_storage.os, "replace", side_effect=AssertionError):
             self.assertTrue(storage.restore_all_current_to_local()["success"])
         self.assertIsNone(storage.load_current("one", "missing"))
@@ -211,18 +212,13 @@ class MarketWorkspaceTests(OperationsTests):
     def test_page_isolation_and_queries(self):
         from core.auth.service import auth_service
         from models.tool import ToolVersion
-        from public.admin.index import create_page_controllers
         from service import admin_tool_service
-
-        first, second = create_page_controllers(), create_page_controllers()
-        for key in first:
-            self.assertIsNot(first[key], second[key])
         with patch("core.auth.service.db_manager", self):
             users, total, page = auth_service.list_users_page("USER", 99, 1)
             self.assertEqual((len(users), total, page), (1, 2, 2))
             self.assertEqual(auth_service.list_users_page("%")[1], 0)
         with self.session_scope() as session:
-            session.add(ToolVersion(tool_id=1, version="v2", content="def main(): pass",
+            session.add(ToolVersion(tool_id=1, version="v2", content=bundle(),
                                     content_size=123, content_sha256="b" * 64))
         with patch.object(admin_tool_service, "db_manager", self):
             state = dict(page=1, rowsPerPage=1, sortBy="content_size", descending=True)
@@ -242,7 +238,7 @@ class MarketWorkspaceTests(OperationsTests):
 
         with self.session_scope() as session:
             tool = session.get(Tool, 1)
-            project, name = tool.project, tool.filename.removesuffix(".py")
+            project, name = tool.project, tool.filename.removesuffix(".nt")
             tool.current_version = None
             session.add(tool)
         self.assertIsNone(tool_storage.get_tool_storage().load_current(project, name))
@@ -310,7 +306,7 @@ class MarketWorkspaceTests(OperationsTests):
     def test_user_and_skill_published_tools_are_always_in_market(self):
         body = MarketPublish(
             name="sample",
-            content="from nicegui import ui\n\ndef main():\n    ui.label('test')\n",
+            content=bundle(),
         )
         user = self.get_user(1)
         result = market_service.publish(user, body)
@@ -540,7 +536,8 @@ class MarketWorkspaceTests(OperationsTests):
             workspace_service.delete_group(self.admin(), other, group["id"])
 
     def test_integer_sort_input_does_not_truncate(self):
-        from public.admin.workspace_management import integer_order
+        def integer_order(value):
+            return WorkspaceGroupUpdate(name="test", sort_order=value).sort_order
 
         self.assertEqual(integer_order(-3), -3)
         self.assertEqual(integer_order("12"), 12)
@@ -552,7 +549,7 @@ class MarketWorkspaceTests(OperationsTests):
         from core.auth.service import auth_service
 
         for uid, path, body in (
-            (1, "/api/market/tools", {"name": "sample", "content": "def main(): pass"}),
+            (1, "/api/market/tools", {"name": "sample", "content": bundle()}),
             (3, "/api/workspaces/admin/config", {"name": "forbidden"}),
         ):
             with patch.object(
@@ -569,9 +566,9 @@ class MarketWorkspaceTests(OperationsTests):
         from models.tool import Tool
 
         with self.session_scope() as session:
-            session.add(Tool(project="user_1", filename="existing.py"))
+            session.add(Tool(project="user_1", filename="existing.nt"))
         with self.assertRaises(HTTPException):
             market_service.publish(
                 self.get_user(1),
-                MarketPublish(name="existing", content="def main(): pass"),
+                MarketPublish(name="existing", content=bundle()),
             )

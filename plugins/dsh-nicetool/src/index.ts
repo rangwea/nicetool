@@ -41,11 +41,15 @@ export function apply(ctx: Context, config: { mode?: 'ui' | 'tools'; scope?: 'se
   if (config.scope === 'search') return;
   const workspaceRoot = process.env.NICETOOL_WORKSPACE;
   const workspace = workspaceRoot ? new AuthoringWorkspace(workspaceRoot, process.env.NICETOOL_SKILL_ROOT || bundledSkill) : undefined;
-  if (workspace) registerAuthoring(ctx, workspace);
-  if (process.env.NICETOOL_ENABLE_PREVIEW !== '1') return;
+  if (process.env.NICETOOL_ENABLE_PREVIEW !== '1') {
+    if (workspace) registerAuthoring(ctx, workspace);
+    return;
+  }
   if (!workspace) throw new Error('启用预览必须配置 NICETOOL_WORKSPACE');
   const previewConnection = connection(process.env.NICETOOL_PREVIEW_URL || '', process.env.NICETOOL_PREVIEW_TOKEN || '');
   if (new URL(previewConnection.base).origin === new URL(prodConnection.base).origin)
     throw new Error('预览必须使用独立测试服，不能与正式服同源');
-  registerPreview(ctx, workspace, new NiceToolApi(previewConnection));
+  const api = new NiceToolApi(previewConnection);
+  registerAuthoring(ctx, workspace, api);
+  registerPreview(ctx, workspace, api);
 }

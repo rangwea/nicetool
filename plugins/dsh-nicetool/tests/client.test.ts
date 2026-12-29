@@ -30,7 +30,7 @@ test('empty and failed calls have explicit states', () => {
   assert.match(render({message:'fail'},true),/这一步未完成/);
 });
 test('authoring cards show saved files, validation failures and readable logs',()=>{
-  assert.match(render({kind:'nicetool.file',path:'tools/demo/hello.py',sha256:'abc',message:'草稿已保存'}),/修改已保存/);
+  assert.match(render({kind:'nicetool.file',path:'tools/demo/hello/index.html',sha256:'abc',message:'草稿已保存'}),/修改已保存/);
   assert.match(render({kind:'nicetool.validation',valid:false,diagnostics:'缺少 main'}),/检查未通过/);
   assert.match(render({kind:'nicetool.reference',path:'SKILL.md',content:'NiceTool reference'}),/已查阅编写规范/);
   assert.match(render({kind:'nicetool.log',key:'abc',content:'INFO rendered'}),/INFO rendered/);

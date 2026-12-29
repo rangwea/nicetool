@@ -15,7 +15,6 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.respond = lambda body: "测试回复"
         client = httpx.AsyncClient
         for mock in (
-            patch.object(ai.settings, "auth_enabled", False),
             patch.object(
                 ai.models,
                 "read_config",
@@ -78,6 +77,28 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         return httpx.Response(
             200, json=dict(base, object="chat.completion", choices=[choice])
         )
+
+    async def test_web_conversation_isolation(self):
+        from uuid import uuid4
+        from public.chat import Turn, stream, _history
+
+        thread = uuid4()
+        self.addCleanup(_history.clear)
+
+        async def ask(user, tool, prompt):
+            turn = Turn(conversation=thread, prompt=prompt, context={"month": prompt})
+            with patch(
+                "public.chat.require_user", return_value=SimpleNamespace(id=user)
+            ):
+                result = await stream(None, turn, (tool,))
+            chunks = [json.loads(line) async for line in result.body_iterator]
+            self.assertEqual(chunks[-1]["text"], "测试回复")
+            return str(self.requests[-1]["messages"])
+
+        await ask(1, "sales", "first question")
+        self.assertIn("first question", await ask(1, "sales", "follow up"))
+        self.assertNotIn("first question", await ask(2, "sales", "other user"))
+        self.assertNotIn("first question", await ask(1, "orders", "other tool"))
 
     async def test_stream_history_context_and_clear(self):
         updates = []
@@ -180,16 +201,12 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.requests)
 
     async def test_login_required_before_reading_key(self):
-        from nicegui import ui
+        from fastapi import HTTPException
 
-        with (
-            patch.object(ai.settings, "auth_enabled", True),
-            patch.object(
-                ui, "context", SimpleNamespace(client=SimpleNamespace(request=object()))
-            ),
-            patch("core.auth.connection.authenticate_connection", return_value=None),
-            self.assertRaisesRegex(ai.ChatError, "登录"),
-        ):
-            await ai.chat("test")
+        from public.web import chat
+
+        with patch("public.web.require_user", side_effect=HTTPException(401)):
+            with self.assertRaises(HTTPException):
+                await chat(None, {"prompt": "test"})
         ai.models.read_config.assert_not_called()
         self.assertFalse(self.requests)

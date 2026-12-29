@@ -224,7 +224,7 @@ class ToolStorage:
                         (ToolVersion.tool_id == Tool.id)
                         & (ToolVersion.version == Tool.current_version),
                     )
-                    .where(ToolVersion.status == "published")
+                    .where(ToolVersion.status == "published", Tool.filename.endswith(".nt"))
                     .execution_options(yield_per=16)
                 )
                 for project, filename, content in session.exec(statement):
@@ -358,7 +358,7 @@ def _next_version(session, tool_id: int) -> str:
 
 
 def _filename_for(tool_name: str) -> str:
-    return tool_name if tool_name.endswith(".py") else f"{tool_name}.py"
+    return tool_name if tool_name.endswith(".nt") else f"{tool_name}.nt"
 
 
 def _write_cache(filepath: str, content: str):

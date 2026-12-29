@@ -103,12 +103,9 @@ Support  说明、关联、历史、口径
 
 当左侧选择会持续改变右侧内容时，使用双栏：
 
-```python
-with ui.grid().classes("w-full grid-cols-1 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,2fr)] gap-4"):
-    with ui.card().classes("w-full").props("flat"):
-        ...  # 选择、配置、目录
-    with ui.card().classes("w-full min-w-0").props("flat"):
-        ...  # 预览、详情、结果
+```css
+.tool-split { display:grid; grid-template-columns:minmax(18rem, 1fr) minmax(0, 2fr); gap:12px; }
+@media(max-width:760px) { .tool-split { grid-template-columns:1fr; } }
 ```
 
 不要用双栏展示两个互不相关的任务。移动端必须自然回落为单列。

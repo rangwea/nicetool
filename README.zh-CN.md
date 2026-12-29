@@ -6,7 +6,7 @@
 
 [![AI Harness](https://img.shields.io/badge/AI-Harness-6346D9)](plugins/nicetool/skills/nicetool/SKILL.md)
 [![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![NiceGUI](https://img.shields.io/badge/UI-NiceGUI-5898D4)](https://nicegui.io/)
+[![Vue 3](https://img.shields.io/badge/UI-Vue_3_+_Element_Plus-42B883)](frontend/package.json)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 
 **NiceTool 是一站式 AI 工具平台。用自然语言描述需求，在浏览器里验证结果，再把工具发布给团队。**
@@ -17,33 +17,33 @@ AI 已经能根据几句话写出一个订单查询工具。可当客服同事�
 
 **AI 让编码越来越快，搭建测试环境和部署上线逐渐成为内部工具交付的瓶颈。**
 
-NiceTool 让团队先部署好共享的运行环境，配置好数据源和项目权限，后续工具就能复用这些配置。以订单查询为例，AI Harness 把开发、测试和发布串在一起。
+NiceTool 让团队部署一次共享运行环境。AI Harness 把订单查询从双文件草稿带到可验证的预览，再交付到工作台。
 
 - **发一个链接就能试。** 代码通过静态校验后，AI 生成预览链接，客服同事直接在浏览器里筛选订单、核对明细，无需安装 Python。
-- **用同一条链接复测。** 如果筛选结果有误，AI 可以查看预览日志、修改代码并更新原预览。测试人员刷新页面就能重试。
+- **在同一链接复测。** 更新固定预览后，已打开的页面会自动加载新版。
 - **验证通过后再发布。** 确认目标项目并授权发布后，成员就能从工具市场打开正式版本。团队无需为每个工具单独部署服务，后续也可以查看历史版本并回滚。
 
-[AI Harness](#ai-harness-如何工作) · [AI 对话](#在工具里进行-ai-对话) · [模型配置](#配置共享-ai-模型) · [AI 工作台](#用-ai-工作台查找和创建工具) · [部署](#部署自己的平台)
+[AI Harness](#ai-harness-如何工作) · [AI 对话](#ai-对话) · [模型配置](#配置共享-ai-模型) · [AI 工作台](#用-ai-工作台查找和创建工具) · [部署](#部署自己的平台)
 
 ## 看看 NiceTool 如何工作
 
-![NiceTool 首页](docs/assets/zh-CN/home.png)
+![工具编辑与实时预览](docs/assets/zh-CN/home.png)
 
 ### 预览与验证
 
-[订单查询示例](examples/demo/order_lookup.py)用 SQLite 生成 47 条模拟订单。按「异常」筛选，应匹配 24 条记录。点击「详情」查看单笔订单。
+[订单查询示例](examples/vue-orders/)包含 428 条模拟订单。选择「待发货」应匹配 51 条。打开详情或导出 CSV 核对结果。
 
 ![订单工具的筛选结果](docs/assets/zh-CN/orders.png)
 
 ### 在工具市场发现工具
 
-按关键词、项目或标签筛选，切换卡片或表格视图。进入「我的工具」即可更新已发布的工具。配置 AI 工作台后，市场还会显示「AI 找工具」和「AI 创建工具」。
+按项目、工具名或标签检索，点击「编辑」更新自己的工具。
 
-![工具市场中的销售分析助手和订单查询](docs/assets/zh-CN/market.png)
+![工具市场](docs/assets/zh-CN/market.png)
 
 ### 从团队工作台打开工具
 
-管理员按团队配置工作台可见范围，把常用工具分组放进左侧菜单。分别打开订单查询和销售分析助手，切换标签时会保留筛选条件和页码，关闭标签后释放页面状态。工具运行权限仍由项目授权控制。
+管理员在「管理后台 → 工作台管理」中创建工作台和分组，选择工具并加入菜单。切换标签保留筛选和页码，关闭标签释放页面状态。工作台成员还需具备项目访问权限。
 
 ![销售运营工作台中的订单查询](docs/assets/zh-CN/workspace.png)
 
@@ -59,7 +59,7 @@ NiceTool 让团队先部署好共享的运行环境，配置好数据源和项�
 
 ```mermaid
 flowchart LR
-    A[描述需求] --> B[检索工具与上下文] --> C[生成或修改代码]
+    A[描述需求] --> B[检索工具与上下文] --> C[编辑 HTML 与 Python]
     C --> D[静态校验] --> E[预览与验证]
     E -->|日志与反馈| C
     E -->|授权发布| F[工具市场]
@@ -67,27 +67,27 @@ flowchart LR
 
 [NiceTool Skill](plugins/nicetool/skills/nicetool/SKILL.md) 为 AI 提供模板、校验规则和[发布流程](plugins/nicetool/skills/nicetool/references/lifecycle.md)。静态校验失败时，AI 根据错误修改草稿并重新检查。通过后，打开预览实际操作，根据日志排查问题。正式发布需要单独授权。
 
-工具本身也可以接入 AI。[对话模块](core/capabilities/ai.py)用 Pydantic AI Harness 压缩长对话上下文，并通过 Pydantic AI 限制每轮模型请求和工具调用次数。
+平台的 [AI 对话](core/capabilities/ai.py)使用 Pydantic AI Harness 和管理员配置的共享模型。
 
-### 在工具里进行 AI 对话
+### AI 对话
 
-打开[销售分析助手](examples/demo/ai_chat.py)，选择 12 月，问“本月销售总额是多少？”再切到 11 月，追问“刚才的 12 月比这个月多卖了多少？”你可以用页面上的三家门店数据核对答案。12 月合计 32 万元，11 月合计 28 万元，相差 4 万元。
+点击顶部「AI 对话」提出问题。只发送获准向模型供应商分享的信息。
 
-![销售分析助手中的月份切换、门店销售额和推荐问题](docs/assets/zh-CN/chat.png)
+[销售分析助手](examples/ai-chat)支持切换月份后继续追问、流式回复、停止和清空对话。[商品订单查询](examples/order-lookup)保留了原示例的 47 条模拟订单、状态筛选、分页和详情。
 
-示例通过 `context_provider` 在每轮对话时将当前月份和门店销售额传给 `ai.chat_panel`。用户可以连续追问、查看流式回复、停止生成或清空对话。接入业务数据时，只向模型提供用户有权分享给该供应商的内容。
+![AI 对话](docs/assets/zh-CN/chat.png)
 
 ### 配置共享 AI 模型
 
-1. 进入[管理后台](http://127.0.0.1:8000/admin) → **AI 模型**，选择 DeepSeek 或 OpenAI 兼容接口，填写 API 基础地址和 Key。
-2. 点击「获取可用模型」，或手动输入模型 ID 后按回车。点击「测试当前配置（不保存）」验证连接。获取列表和测试都不会保存改动。
+1. 进入[管理](http://127.0.0.1:8000/admin) → **AI 模型**，选择 DeepSeek 或 OpenAI 兼容接口，填写 API 地址和 Key。
+2. 输入模型 ID，点击「测试」验证连接。
 3. 打开「启用共享模型」并保存，新请求随即使用新配置。供应商 Key 由服务端加密保存，密钥依赖 `STORAGE_SECRET`。
 
 ![共享 AI 模型的供应商、接口地址、模型 ID 与连接测试](docs/assets/zh-CN/model.png)
 
 ### 用 AI 工作台查找和创建工具
 
-在工具市场选择「AI 找工具」或「AI 创建工具」，[AI 工作台](plugins/dsh-nicetool/README.md)会将搜索词带入草稿，确认后再发送。查找时可以查看工具卡片、输入参数和使用限制，创建时可以让 AI 编写草稿并按反馈修改。
+启用托管模式后，点击工具市场的「AI 找工具」或「AI 创建工具」进入 [dsh 工作台](plugins/dsh-nicetool/README.md)，用对话检索工具或创建草稿。
 
 ![托管 AI 工作台的新会话](docs/assets/zh-CN/workbench.png)
 
@@ -107,13 +107,41 @@ Docker 镜像已包含 dsh，托管模式默认关闭。启用时，在下方应
 - **AI 驱动创建**　通过 NiceTool Skill 将自然语言需求转化为工具，支持连续修改和调试。
 - **完整发布流程**　从预览验证到正式发布，提供版本记录、回滚和日志查看。
 - **统一工具中心**　按项目组织工具，支持浏览、搜索、筛选和直接运行。
-- **共享数据能力**　集中管理 MySQL、MongoDB 数据源、平台变量和枚举，供工具复用。
+- **资源管理**　集中管理数据源、平台变量和枚举。工具子进程不会自动获得平台凭据。
 - **团队访问管理**　支持内置账号、OIDC/OAuth2、个人 Token 和用户项目授权。
-- **工具内 AI 对话**　使用统一配置的模型，让用户围绕当前页面的数据连续追问。
+- **AI 对话**　从平台导航栏访问共享模型。
+
+### 在 server.py 中使用后台资源
+
+在后台创建业务数据源、变量和枚举。在平台环境配置中按项目和工具标识授权，重启平台使授权生效。默认不开放资源。下面的示例适用于已发布的 demo/orders，包括从工作台打开的实例。
+
+```dotenv
+WORKER_RESOURCES='{"demo/orders":{"datasources":["sales_ro"],"variables":["REGION"],"enums":["OrderStatus"]}}'
+```
+
+```python
+from core.datasource_manager import db
+from core.variable_manager import variables
+from core.enum_config import enum_select_options
+
+region = variables.get("REGION")
+options = enum_select_options("OrderStatus")
+engine = db["sales_ro"]
+```
+
+MySQL 返回 SQLAlchemy Engine，也可以使用 `with db.get_mysql_session("sales_ro") as session`。MongoDB 返回 Database。后台资源内容变化后，下一次工具 API 请求会重新加载配置。预览需要单独以 `preview:<源码包 SHA-256>` 为键授权，修改内容后需重新授权。
+
+授权范围内的工具代码可以读取业务凭据，包括之后发布到同一工具的新版本。仅授权可信发布者，优先使用只读账号。不要将密钥写入返回值、日志或模型上下文。进程隔离无法抵御同一系统账号下的恶意代码。
 
 ## 体验示例
 
-部署完成后，进入[工具市场](http://127.0.0.1:8000/user/index)，点击「发布工具」。上传 [order_lookup.py](examples/demo/order_lookup.py) 或 [ai_chat.py](examples/demo/ai_chat.py)，用不带扩展名的文件名作为工具标识。发布后会直接上架，请在测试实例中体验。订单查询无需模型，销售问答需先配置共享模型。
+进入[工具市场](http://127.0.0.1:8000/user/index)，新建工具，输入标识 orders，同时选中 [index.html](examples/vue-orders/index.html) 与 [server.py](examples/vue-orders/server.py)。开启「实时预览」，修改任一文件并观察结果。在测试实例确认发布后，可从工具市场打开或由管理员添加到工作台。
+
+每次 AI 完成修改后，Skill 自动执行以下命令，校验双文件并一次上传到已配置的测试环境。正式发布仍需单独授权。
+
+```sh
+python3 plugins/nicetool/skills/nicetool/scripts/tool-cli.py --env test preview demo orders --file examples/vue-orders
+```
 
 ## 创建你的第一个 AI 工具
 
@@ -129,7 +157,7 @@ Docker 镜像已包含 dsh，托管模式默认关闭。启用时，在下方应
 
 > 将已验证的工具发布到订单项目，并核对正式状态。
 
-管理员为成员分配项目访问权限后，成员即可从工具中心打开使用。普通使用者无需安装开发环境，也无需编写代码。发布需要相应权限。更多示例见[开发任务示例](plugins/nicetool/skills/nicetool/references/scenes.md)。
+管理员为成员分配项目访问权限后，成员即可从工具中心打开使用。普通使用者无需安装开发环境，也无需编写代码。发布需要相应权限。更多示例见[开发任务示例](plugins/nicetool/skills/nicetool/references/web/)。
 
 ## 部署自己的平台
 
@@ -174,7 +202,7 @@ docker logs -f nicetool
 
 ### 本地开发
 
-准备 Python 3.13、uv 和 MySQL 8。用 MySQL 管理员账号创建数据库和应用账号，将占位符替换为随机十六进制密码。
+准备 Node.js、Python 3.13、uv 和 MySQL 8。用 MySQL 管理员账号创建数据库和应用账号，将占位符替换为随机十六进制密码。
 
 ```sql
 CREATE DATABASE nicetool_open CHARACTER SET utf8mb4;
@@ -186,6 +214,7 @@ GRANT ALL ON nicetool_open.* TO 'nicetool'@'localhost';
 
 ```sh
 uv sync --python 3.13 --locked
+npm ci --prefix frontend --ignore-scripts
 umask 077
 cp -n .env.example .env
 uv run --no-sync python -c 'import secrets; print("STORAGE_SECRET=" + secrets.token_urlsafe(48))' >> .env
@@ -199,9 +228,9 @@ uv run --no-sync python main.py
 
 ## 界面语言
 
-NiceTool 支持简体中文和英文。可在登录页或应用内点击语言按钮切换，选择会保存在当前浏览器。未手动选择时，优先使用浏览器语言，再回退到 `NICEGUI_LANGUAGE`，默认值为 `zh-CN`。切换会重新加载页面，请先保存未完成的工作。
+NiceTool 支持简体中文和英文。可在登录页或应用内点击语言按钮切换，选择会保存在当前浏览器。未手动选择时，优先使用浏览器语言，再回退到 `DEFAULT_LANGUAGE`，默认值为 `zh-CN`。切换会重新加载页面，请先保存未完成的工作。
 
-工具名、工作台名称和业务数据保留原文。自定义工具可从 [core.i18n](core/i18n.py) 导入 `tr` 并在[英文词典](core/en.json)中维护翻译。
+工具名、工作台名称和业务数据保留原文。工具页面可以读取 window.NiceTool.language。
 
 ## 首次登录
 
@@ -224,12 +253,12 @@ python3 -m http.server 8088 --bind 127.0.0.1 --directory website
 ## 文档
 
 - [平台使用指南](http://127.0.0.1:8000/guide) · [API](http://127.0.0.1:8000/docs) · [安装 Skill](http://127.0.0.1:8000/docs/install)
-- [工具开发场景](plugins/nicetool/skills/nicetool/references/scenes.md) · [工作台生命周期](plugins/nicetool/skills/nicetool/references/workspace.md) · [数据源](plugins/nicetool/skills/nicetool/references/datasources.md)
-- [AI 工作台](plugins/dsh-nicetool/README.md) · [对话接口](core/capabilities/ai.py) · [模型配置](public/admin/ai_model.py)
+- [工具开发场景](plugins/nicetool/skills/nicetool/references/web/) · [工作台生命周期](plugins/nicetool/skills/nicetool/references/workspace.md) · [界面规范](plugins/nicetool/skills/nicetool/references/design.md)
+- [AI 工作台](plugins/dsh-nicetool/README.md) · [对话接口](core/capabilities/ai.py) · [模型配置](public/api/ai_model_api.py)
 
 ## 开发者说明
 
-平台底层采用 Python、NiceGUI、FastAPI 和 MySQL。工具源码版本保存在数据库中，`tools/` 是可重建的运行缓存。工具代码在服务进程内执行，因此发布权限应授予可信开发者。
+本分支仅运行 Vue 3 + Element Plus 和 FastAPI 的双文件工具。两个文件一起存入 MySQL，tools/ 下的 .nt 文件可重建。旧单文件工具需重写后重新发布。Python Worker 使用 Unix socket，支持 Linux 和 macOS。子进程与平台使用同一系统账号，仅限可信代码。详见[运行约定](design.md)。
 
 - 妥善备份 `STORAGE_SECRET`，登录会话和 AI 模型凭据加密都依赖它。请勿将密钥提交到版本库。
 - 默认使用本地账号。接入 OIDC 或 OAuth 2.0 时，参考 [Settings](core/settings.py) 中的 `AUTH_PROVIDER_PROFILE` 和[环境配置模板](.env.example)。
@@ -246,7 +275,7 @@ uv run python -m unittest discover -s tests
 
 ## 项目标签
 
-`python` · `nicegui` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools`
+`python` · `vue3` · `fastapi` · `ai-tools` · `ai-agent` · `ai-harness` · `internal-tools` · `low-code` · `tool-management` · `self-hosted` · `mysql` · `mongodb` · `developer-tools`
 
 ## 许可证
 

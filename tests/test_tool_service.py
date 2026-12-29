@@ -1,79 +1,49 @@
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-from service.tool_service import load_and_execute_project_tool
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from web_fixture import bundle
+
+from public import web
 
 
-class ToolPathValidationTest(unittest.TestCase):
-    def test_rejects_project_path_traversal(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            tools_dir = root / "tools"
-            tools_dir.mkdir()
-            (root / "escape.py").write_text("VALUE = 1\n", encoding="utf-8")
+class Gateway(unittest.TestCase):
+    def setUp(self):
+        app = FastAPI()
+        app.include_router(web.router)
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+        self.base = "/api/web/run/tool/demo/orders"
+        for name in ("require_user", "can_access_project", "get_tool_storage"):
+            mock = patch.object(web, name)
+            setattr(self, name, mock.start())
+            self.addCleanup(mock.stop)
+        self.storage = self.get_tool_storage.return_value
+        self.storage.load_current.return_value = bundle()
 
-            with (
-                patch("service.tool_service.settings.tools_dir", str(tools_dir)),
-                self.assertRaisesRegex(ValueError, "项目名称不合法"),
-            ):
-                load_and_execute_project_tool("..", "escape")
+    def test_database_only_and_revision_guard(self):
+        result = self.client.get(self.base).json()
+        self.assertEqual(result["html"], "<html></html>")
+        self.storage.load_current.assert_called_once_with("demo", "orders")
+        self.storage.load_current.return_value = bundle(html="<html>new</html>")
+        self.assertEqual(
+            self.client.get(
+                self.base + "/" + result["revision"] + "/api/orders"
+            ).status_code,
+            409,
+        )
+        self.storage.load_current.return_value = None
+        self.assertEqual(self.client.get(self.base).status_code, 404)
 
-    def test_rejects_invalid_tool_name_before_log_path_creation(self):
-        with self.assertRaisesRegex(ValueError, "工具名称不合法"):
-            load_and_execute_project_tool("demo", "../escape")
+    def test_checks_before_load(self):
+        self.can_access_project.return_value = False
+        self.assertEqual(self.client.get(self.base).status_code, 403)
+        self.assertEqual(self.client.get(self.base + ".bad").status_code, 404)
+        self.storage.load_current.assert_not_called()
 
-    def test_rejects_legacy_top_level_tool_without_main(self):
-        with tempfile.TemporaryDirectory() as directory:
-            tools_dir = Path(directory) / "tools"
-            project_dir = tools_dir / "demo"
-            project_dir.mkdir(parents=True)
-            (project_dir / "legacy.py").write_text(
-                "print('legacy')\n", encoding="utf-8"
-            )
+    def test_unauthenticated(self):
+        from fastapi import HTTPException
 
-            with (
-                patch("service.tool_service.settings.tools_dir", str(tools_dir)),
-                patch("service.tool_service.get_tool_storage") as storage,
-                self.assertRaisesRegex(Exception, r"必须定义顶层 main\(\)"),
-            ):
-                storage.return_value.load_current.return_value = "print('legacy')\n"
-                load_and_execute_project_tool("demo", "legacy")
-
-    def test_runs_database_version_instead_of_stale_local_source(self):
-        with tempfile.TemporaryDirectory() as directory:
-            project = Path(directory) / "demo"
-            project.mkdir()
-            (project / "tool.py").write_text("def main(): return 'old'\n")
-            with (
-                patch("service.tool_service.settings.tools_dir", directory),
-                patch("service.tool_service.get_tool_storage") as storage,
-            ):
-                storage.return_value.load_current.return_value = (
-                    "def main(): return 'current'\n"
-                )
-                main, _ = load_and_execute_project_tool("demo", "tool")
-                self.assertEqual(main(), "current")
-
-    def test_local_only_tool_cannot_bypass_publication(self):
-        with patch("service.tool_service.get_tool_storage") as storage:
-            storage.return_value.load_current.return_value = None
-            with self.assertRaisesRegex(Exception, "未发布"):
-                load_and_execute_project_tool("demo", "tool")
-
-    def test_published_tool_runs_without_local_cache(self):
-        with tempfile.TemporaryDirectory() as directory:
-            with (
-                patch("service.tool_service.settings.tools_dir", directory),
-                patch("service.tool_service.get_tool_storage") as storage,
-            ):
-                storage.return_value.load_current.return_value = (
-                    "def main(): return 7\n"
-                )
-                main, _ = load_and_execute_project_tool("demo", "missing")
-                self.assertEqual(main(), 7)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        self.require_user.side_effect = HTTPException(401)
+        self.assertEqual(self.client.get(self.base).status_code, 401)

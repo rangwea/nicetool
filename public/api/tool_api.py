@@ -49,7 +49,7 @@ router = APIRouter(prefix="/api/tools", tags=["tools"])
 class ToolContentRequest(BaseModel):
     """工具内容请求体"""
 
-    content: str = Field(..., description="工具 Python 代码")
+    content: str = Field(..., description="包含 index.html 和 server.py 的 JSON 字符串")
 
 
 class ToolPublishRequest(ToolContentRequest):
@@ -286,13 +286,16 @@ async def preview_tool(request: Request, body: ToolContentRequest):
 
 
 @router.post("/preview/{username}/{tool_name}", response_model=PreviewResponse)
-async def preview_fixed_tool(username: str, tool_name: str, body: ToolContentRequest):
+async def preview_fixed_tool(request: Request, username: str, tool_name: str, body: ToolContentRequest):
     """
     固定预览工具
 
     同一个 username/tool_name 始终覆盖同一个预览文件，因此浏览器中的预览链接
     可以保持不变，编辑代码后刷新页面即可看到最新内容。
     """
+    from core.auth.actor import TOOL_PREVIEW
+    if not actor_from_request(request).has_scope(TOOL_PREVIEW):
+        return JSONResponse(status_code=403, content={"detail": "缺少 tool:preview 权限"})
     if not username.strip() or not tool_name.strip():
         return JSONResponse(
             status_code=400,
