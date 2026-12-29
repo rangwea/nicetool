@@ -1,6 +1,13 @@
 interface:
   display_name: "NiceTool"
-  short_description: "Build NiceTool utilities with managed variables safely"
-  default_prompt: "Use $nicetool to create or modify a NiceTool utility, use platform variables and data sources correctly, preview when verification is requested, and publish only with explicit authorization for the target and environment, reusing existing authorization."
+  short_description: "Build Vue 3 + FastAPI tools for NiceTool"
+  default_prompt: >-
+    Use $nicetool to build or modify a NiceTool tool with index.html and server.py.
+    After each completed change or fix, automatically validate both files and upload
+    one valid snapshot to the configured test preview before replying. Skip intermediate
+    saves. For local-only requests or missing test configuration or authorization,
+    validate locally without uploading and explain why. Share the preview link and
+    report what you verified. Publish only with explicit authorization for the target
+    environment and version.
 policy:
   allow_implicit_invocation: true

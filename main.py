@@ -3,42 +3,19 @@ NiceTool 主应用
 提供工具管理和Web界面
 """
 
-import datetime
 from contextlib import asynccontextmanager
 
-# 扩展 NiceGUI 的 orjson 序列化器，支持 pandas.Timestamp 等非标准类型
-import nicegui.json.orjson_wrapper as _orjson_mod
 import uvicorn
 from fastapi import FastAPI
-from nicegui import ui
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import RedirectResponse
 
-_original_converter = _orjson_mod._orjson_converter
-
-
-def _extended_orjson_converter(obj):
-    """扩展的 orjson 类型转换器，支持 pandas.Timestamp、datetime 等类型"""
-    # pandas.Timestamp
-    if hasattr(obj, "isoformat") and callable(obj.isoformat):
-        return obj.isoformat()
-    # datetime.date / datetime.time
-    if isinstance(obj, (datetime.date, datetime.time)):
-        return obj.isoformat()
-    return _original_converter(obj)
-
-
-_orjson_mod._orjson_converter = _extended_orjson_converter
-
-# 导入页面模块以注册路由
-import public  # noqa: F401
 from core.auth.middleware import AuthMiddleware
 from core.database import db_manager
 from core.datasource_manager import datasource_manager
 from core.i18n import LocaleMiddleware
 from core.logger import get_logger
 from core.settings import settings
-from core.styles import apply_app_styles
 from public.api.ai_model_api import router as ai_model_api_router
 from public.api.auth_api import api_router as device_auth_api_router
 from public.api.auth_api import router as auth_api_router
@@ -50,17 +27,25 @@ from public.api.health_api import register_health_routes
 from public.api.tool_api import router as tool_api_router
 from public.api.tool_discovery_api import router as tool_discovery_api_router
 from public.api.variable_api import router as variable_api_router
+from public.api.web_admin import router as admin_router
 from public.api.workspace_api import router as workspace_api_router
 from public.init_script import router as init_script_router
 from public.skill_download import router as skill_download_router
+from public.web import router as web_router
+from service.worker import workers
 
 logger = get_logger(__name__)
 
 
 if __name__ in {"__main__", "__mp_main__"}:
     try:
-        if "storage_secret" not in settings.model_fields_set or len(settings.storage_secret.encode()) < 32:
-            raise RuntimeError("请在 .env 中配置至少 32 字节的随机 STORAGE_SECRET，详见 README.md")
+        if (
+            "storage_secret" not in settings.model_fields_set
+            or len(settings.storage_secret.encode()) < 32
+        ):
+            raise RuntimeError(
+                "请在 .env 中配置至少 32 字节的随机 STORAGE_SECRET，详见 README.md"
+            )
         env_config = settings.get_env_config_selection()
         logger.info(
             "加载环境配置: "
@@ -108,6 +93,7 @@ if __name__ in {"__main__", "__mp_main__"}:
             try:
                 yield
             finally:
+                await workers.close()
                 if dsh_service:
                     await dsh_service.stop()
                     await search_service.stop()
@@ -115,7 +101,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         fapp = FastAPI(
             lifespan=lifespan,
             title="小工具管理平台",
-            description="基于NiceGUI的工具管理平台",
+            description="Web 工具管理平台",
             version="1.0.0",
             docs_url=settings.path_for("/docs"),
             redoc_url=settings.path_for("/redoc"),
@@ -169,17 +155,8 @@ if __name__ in {"__main__", "__mp_main__"}:
 
             fapp.mount(settings.path_for("/tool-search"), search_service)
 
-        # 设置NiceGUI应用主题
-        apply_app_styles()
-
-        # 将NiceGUI挂载到FastAPI
-        nicegui_config = settings.get_nicegui_config()
-        ui.run_with(
-            fapp,
-            storage_secret=settings.storage_secret,
-            language=nicegui_config.get("language", "zh-CN"),
-            mount_path=nicegui_config.get("mount_path") or "/",
-        )
+        fapp.include_router(web_router, prefix=project_path)
+        fapp.include_router(admin_router, prefix=project_path)
 
         logger.info("应用设置完成")
 

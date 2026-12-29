@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>销售分析助手</title>
+<link rel="stylesheet" href="/assets/element.css">
+<script src="/assets/vue.js"></script>
+<script src="/assets/element.js"></script>
+<script src="/assets/chat.js"></script>
+<style>
+body{background:#f5f5f5;color:#1b293d;font:14px/1.65 system-ui;margin:0;--el-color-primary:#1677ff}
+main{padding:12px;margin:0}h2,p{margin:0}p,small{color:#718096}
+section{padding:12px;background:white;border:1px solid #e0e6ef;border-radius:8px;margin:10px 0}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}article{flex:1}b{display:block;font-size:22px}
+.el-divider--horizontal{margin:12px 0}.el-table .el-table__cell{padding:5px 0}h2{font-size:19px}
+</style><link rel="stylesheet" href="/assets/compact.css"></head>
+<body class="nt-tool"><main id="app">
+<h2>{{t('销售分析助手','Sales assistant')}}</h2>
+<p>{{t('2026 年第四季度 · 模拟销售数据，金额单位为人民币元','Q4 2026 · Sample sales in CNY')}}</p>
+<section><div class="row"><el-radio-group v-model="month">
+<el-radio-button v-for="(name,m) in months" :value="m">{{name}}</el-radio-button>
+</el-radio-group><small>{{t('切换月份后可继续追问','Switch months and continue the conversation')}}</small></div>
+<el-divider></el-divider><div class="row"><article v-for="(value,name) in amounts"><small>{{name}}</small><b>¥{{value.toLocaleString('en-US')}}</b></article></div></section>
+<section><nice-tool-chat :language="language" :title="t('销售问答','Sales Q&A')" :context="{month:months[month],sales_CNY:amounts}" :suggestions="questions" :instructions="instruction"></nice-tool-chat></section>
+</main>
+<script>
+const {language}=NiceTool, t=(cn,en)=>language==='en-US'?en:cn
+const names=t(['星河传媒','远山文化','云帆音乐'],['Galaxy Media','Distant Hills Culture','Cloud Sail Music'])
+Vue.createApp({
+ data:()=>({language,t,month:'12',data:{},months:{10:t('10 月','October'),11:t('11 月','November'),12:t('12 月','December')},
+ questions:t(['本月销售总额是多少？','列出各门店的销售占比','销售金额最高的是哪家？'],['What were total sales this month?','Show sales shares by store','Which store sold the most?']),
+ instruction:t('用中文回答。只依据提供的模拟数据和对话中确认的数据分析，注明月份和金额单位。缺少数据时请用户切换月份，不要猜测。','Answer in English using only the supplied sample data and confirmed history. Include month and currency. Ask for missing months.')}),
+ computed:{amounts(){return Object.fromEntries((this.data[this.month]||[]).map((v,i)=>[names[i],v]))}},
+ async mounted(){this.data=await (await fetch('/api/sales')).json()}
+}).component('NiceToolChat',NiceToolChat).use(ElementPlus).mount('#app')
+</script></body></html>

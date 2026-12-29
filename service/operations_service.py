@@ -28,14 +28,14 @@ def _row(menu, tool, group=None):
         "tool_id": tool.id,
         "menu_name": menu.menu_name
         or tool.display_name
-        or tool.filename.removesuffix(".py"),
+        or tool.filename.removesuffix(".nt"),
         "group_id": group.id if group else None,
         "menu_group": group.name if group else "",
         "group_sort_order": group.sort_order if group else 0,
         "sort_order": menu.sort_order,
         "enabled": menu.enabled,
         "project": tool.project,
-        "tool_name": tool.filename.removesuffix(".py"),
+        "tool_name": tool.filename.removesuffix(".nt"),
         "version": tool.current_version,
     }
 

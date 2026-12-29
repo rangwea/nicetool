@@ -228,9 +228,20 @@ def print_table(headers, rows):
         _print(" | ".join(cell.ljust(widths[index]) for index, cell in enumerate(row)))
 
 
+def pack(path):
+    if os.path.isdir(path):
+        return json.dumps({k: read_utf8(os.path.join(path,k)) for k in ("index.html","server.py")}, ensure_ascii=False)
+    return read_utf8(path)
+
+
+def extract(path, content):
+    for key in ("index.html","server.py"):
+        write_utf8(os.path.join(path,key), json.loads(content)[key])
+
+
 def _read_tool_content(args):
     if args.file:
-        return read_utf8(resolve_file_path(args.file))
+        return pack(resolve_file_path(args.file))
     if args.stdin:
         data = sys.stdin.read()
         return data.decode("utf-8") if isinstance(data, bytes) else data
@@ -238,16 +249,16 @@ def _read_tool_content(args):
 
 
 def _local_tool_path(project, name):
-    return os.path.join(resolve_project_root(), "tools", project, name + ".py")
+    return os.path.join(resolve_project_root(), "tools", project, name)
 
 
 def _read_publish_content(args):
     if args.file or args.stdin:
         return _read_tool_content(args)
     path = _local_tool_path(args.project, args.name)
-    if not os.path.isfile(path):
+    if not os.path.isdir(path):
         raise ApiError(404, None, "本地工具文件不存在: {0}".format(path))
-    return read_utf8(path)
+    return pack(path)
 
 
 def _sidecar_path(path):
@@ -307,7 +318,7 @@ def cmd_get(args):
     content = result.get("content", "")
     if args.output:
         path = resolve_file_path(args.output)
-        write_utf8(path, content)
+        extract(path, content)
         sidecar = _sidecar_path(path)
         write_utf8(
             sidecar,
@@ -347,41 +358,11 @@ def cmd_create(args):
     if args.file or args.stdin:
         content = _read_tool_content(args)
     else:
-        today = datetime.now().strftime("%Y-%m-%d")
-        title = args.title or args.name.replace("_", " ").replace("-", " ").title()
-        content = '''"""
-project: {project}
-name: {name}
-description: {description}
-creator: {creator}
-created_at: {today}
-updated_at: {today}
-tags: {tags}
-"""
-
-from nicegui import ui
-
-
-def main():
-    ui.label("{title}").classes("text-lg font-medium")
-
-
-if __name__ in {{"__main__", "__mp_main__"}}:
-    main()
-    ui.run(title="{title}", port=8080, show=True)
-'''.format(
-            project=args.project,
-            name=args.name,
-            description=args.description or title + " tool",
-            creator=args.creator or "tool-cli-py2",
-            today=today,
-            tags=args.tags or "local,draft",
-            title=title,
-        )
+        content = pack(os.path.join(os.path.dirname(__file__), "..", "references", "web"))
     path = _local_tool_path(args.project, args.name)
     if os.path.exists(path):
         raise ApiError(409, None, "工具已存在: {0}".format(path))
-    write_utf8(path, content)
+    extract(path, content)
     result = {"success": True, "project": args.project, "name": args.name, "path": path}
     _print(_json_dump(result) if args.json else "✓ 本地创建成功: {0}/{1}\n  路径: {2}".format(args.project, args.name, path))
 
@@ -469,7 +450,15 @@ def cmd_preview(args):
         url = "{0}/api/tools/preview/{1}/{2}".format(args.server, args.project, args.name)
     else:
         url = args.server + "/api/tools/preview"
-    result = make_request(url, method="POST", data={"content": _read_tool_content(args)})
+    content = _read_tool_content(args)
+    validator = os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate-tool.py")
+    python = sys.executable if sys.version_info[0] == 3 else "python3"
+    check = subprocess.Popen([python, "-I", validator, "-"], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    _, error = check.communicate(content.encode("utf-8"))
+    if check.returncode:
+        raise ApiError(422, None, error.decode("utf-8", "replace").strip())
+    result = make_request(url, method="POST", data={"content": content})
     result["preview_url"] = build_public_url(
         args.server, result.get("preview_url") or result.get("url", "")
     )

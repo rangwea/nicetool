@@ -14,34 +14,11 @@
 
 ### 平台页面壳
 
-`component/tool_shell.render_tool_shell` 已提供：
-
-- 浅灰页面画布；
-- 固定顶栏和返回入口；
-- `max-w-screen-2xl mx-auto px-4 sm:px-6 py-4` 内容容器；
-- 工具名、项目名和预览标识。
-
-工具根节点默认使用：
-
-```python
-with ui.column().classes("w-full gap-3"):
-    ...
-```
-
-复杂详情、分析或多步骤页面可提升为 `gap-4`。禁止再次添加整页 `max-w-*`、`mx-auto`、`px-6` 或重复工具壳标题。
+平台负责导航、工具名和返回入口。工具从完整宽度的 main 开始，使用 nt-panel 放置筛选与主内容。通用视觉参数按 design.md，以下示例中的间距以 4px 为单位，类名仅表示视觉语义，无需安装 Tailwind。
 
 ### 平台视觉语言
 
-平台卡片已经具备 8px 圆角、无阴影和浅边框。工具页应复用而非覆盖：
-
-- 主表面：`ui.card().classes("w-full").props("flat")`
-- 次表面：卡片内部使用 `bg-gray-50 rounded-lg` 的轻量区块
-- 主操作强调：`app-text-primary`、`app-bg-primary-light`、`app-border-primary`
-- 辅助主题强调：`app-text-secondary`、`app-bg-secondary-light`、`app-border-secondary`
-- 状态色：Quasar `positive / warning / negative / info`
-- 默认正文：`text-gray-700`；辅助文字：`text-gray-500`
-
-不要给所有卡片加 shadow，也不要用 `bordered` 反复加重平台已有边框。
+白色平面、8px 圆角、浅边框。主要操作使用 --app-brand，选中态使用 --app-brand-soft，状态采用 Element Plus 的 success、warning、danger、info。
 
 ### 主题角色，而非“一个颜色走到底”
 
@@ -49,8 +26,8 @@ NiceTool 使用一套有职责分工的主题系统。不要默认 `primary` 一
 
 | 色彩角色 | 用途 | 推荐令牌 | 禁止用途 |
 |---|---|---|---|
-| Primary | 唯一主操作、任务标题、关键控制 | `--app-primary` / `--app-primary-light` | 大面积铺底、每张卡描边 |
-| Secondary | 当前选择、配置关系、条件与规则 | `--app-secondary` / `--app-secondary-light` | 与 Primary 争夺主按钮 |
+| Primary | 唯一主操作、任务标题、关键控制 | `--app-brand` / `--app-brand-soft` | 大面积铺底、每张卡描边 |
+| Secondary | 当前选择、配置关系、条件与规则 | `--app-brand-hover` / `--app-brand-soft` | 与 Primary 争夺主按钮 |
 | Semantic | 成功、提醒、错误、处理中 | `positive / warning / negative / info` | 装饰角色卡、区分类目 |
 | Neutral | 画布、正文、普通表面和分隔 | `gray-50` 至 `gray-900` | 承担唯一选中态 |
 
@@ -76,19 +53,8 @@ Semantic  = “结果怎么样”    已启用、成功、警告、失败
 
 优先使用平台 light 令牌。需要更细层级时，使用局部命名空间和 `color-mix`，不得写死十六进制色值：
 
-```python
-ui.add_css("""
-    .contract-tool .selected-surface {
-        color: var(--app-secondary);
-        background: var(--app-secondary-light);
-        border-color: color-mix(in srgb, var(--app-secondary) 35%, transparent);
-        border-left: 3px solid var(--app-secondary);
-    }
-    .contract-tool .related-chip {
-        color: var(--app-secondary);
-        background: color-mix(in srgb, var(--app-secondary) 12%, white);
-    }
-""")
+```css
+.orders .selected { background:var(--app-brand-soft); }
 ```
 
 同一区域的浅底、边框和文字应来自同一主题变量，形成色相一致、明度不同的一套颜色，而不是拼接多个现成状态色。
@@ -133,7 +99,7 @@ Card 内容默认 `py-3 px-3 sm:px-4`。表格容器可去掉多余内边距。�
 2. **主表面**：表单、表格、结果等核心 card。
 3. **内嵌表面**：摘要、提示、关联信息，使用 `bg-gray-50 rounded-lg px-3 py-2`。
 
-禁止 card 内再套同样的 card。需要分组时使用 `ui.card_section()`、浅分隔线或内嵌表面。
+禁止 card 内再套同样的 card。需要分组时使用 `section`、浅分隔线或内嵌表面。
 
 ### 视觉锚点
 
@@ -176,31 +142,16 @@ Card 内容默认 `py-3 px-3 sm:px-4`。表格容器可去掉多余内边距。�
 
 平台已有工具名时，内页头表达当前任务或对象：
 
-```python
-with ui.row().classes("w-full justify-between items-start gap-3 flex-wrap"):
-    with ui.column().classes("gap-0.5 min-w-0"):
-        ui.label("待处理合同").classes("text-lg font-semibold app-text-primary")
-        ui.label("128 条 · 更新于 10:32").classes("text-xs text-gray-500")
-    with ui.row().classes("gap-2 shrink-0"):
-        ui.button("导出", on_click=export).props("outline dense color=grey-7")
-        ui.button("新增合同", on_click=create).props("dense color=primary")
+```html
+<h2>待处理合同</h2>
 ```
 
 无对象、范围或页面级动作时，省略内页头。
 
 ### 筛选表面
 
-```python
-with ui.card().classes("w-full").props("flat"):
-    with ui.card_section().classes("w-full py-3 px-3 sm:px-4"):
-        with ui.row().classes("w-full gap-2 items-center flex-wrap"):
-            ui.input(placeholder="合同号或名称").props(
-                "outlined dense clearable color=primary"
-            ).classes("min-w-[14rem] flex-1")
-            # enums_select(...).classes("min-w-[10rem]")
-            with ui.row().classes("gap-2 ml-auto shrink-0"):
-                ui.button("重置", on_click=reset).props("flat dense color=grey-7")
-                ui.button("查询", on_click=search).props("dense color=primary")
+```html
+<el-form class="nt-panel nt-filters" label-position="top">…</el-form>
 ```
 
 - 1–3 个高频条件保持单行；4 个以上折叠低频项。
@@ -209,12 +160,8 @@ with ui.card().classes("w-full").props("flat"):
 
 ### 数据表
 
-```python
-table = (
-    ui.table(columns=columns, rows=rows, row_key="id")
-    .props("flat dense separator=horizontal color=primary")
-    .classes("w-full")
-)
+```html
+<el-table :data="rows" row-key="id">…</el-table>
 ```
 
 - 第一列优先放可识别对象，最后一列放操作。
@@ -237,14 +184,8 @@ table = (
 
 当 3–5 个关键值需要快速扫描时，使用一条轻量摘要带，而不是多张卡：
 
-```python
-with ui.element("div").classes(
-    "w-full grid grid-cols-2 lg:grid-cols-4 gap-px bg-gray-200 rounded-lg overflow-hidden"
-):
-    for label, value in summary:
-        with ui.column().classes("bg-white px-3 py-2 gap-0"):
-            ui.label(label).classes("text-xs text-gray-500")
-            ui.label(value).classes("text-sm font-semibold text-gray-900")
+```html
+<div class="nt-summary"><span v-for="item in summary">{{item.label}} {{item.value}}</span></div>
 ```
 
 只有核心数字需要独立强调时才使用指标卡。指标最多 4 个，结构和高度保持一致。
@@ -253,28 +194,23 @@ with ui.element("div").classes(
 
 人员组、角色组、权限组等“多个同类配置共同影响下方内容”的场景，使用连续配置带，而不是若干悬浮卡片：
 
-```python
-with ui.element("div").classes(
-    "role-band w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-px rounded-lg overflow-hidden"
-):
-    for group in groups:
-        with ui.column().classes("role-tile px-3 py-3 gap-2 min-w-0"):
-            ...
+```html
+<div class="nt-panel"><el-radio-group v-model="group">…</el-radio-group></div>
 ```
 
 局部主题样式：
 
 ```css
 .approval-tool .role-band {
-    background: color-mix(in srgb, var(--app-secondary) 20%, transparent);
+    background: color-mix(in srgb, var(--app-brand-hover) 20%, transparent);
 }
 .approval-tool .role-tile {
-    background: color-mix(in srgb, var(--app-secondary) 7%, white);
-    border-top: 3px solid var(--app-secondary);
+    background: color-mix(in srgb, var(--app-brand-hover) 7%, white);
+    border-top: 3px solid var(--app-brand-hover);
 }
 .approval-tool .member-chip {
-    color: var(--app-secondary);
-    background: color-mix(in srgb, var(--app-secondary) 13%, white);
+    color: var(--app-brand-hover);
+    background: color-mix(in srgb, var(--app-brand-hover) 13%, white);
 }
 ```
 
@@ -295,7 +231,7 @@ with ui.element("div").classes(
 ### 提示与风险
 
 - 中性说明：浅灰内嵌表面，不使用 badge。
-- 操作提示：`ui.banner()` 或左侧主题色细边块，控制在 1–3 行。
+- 操作提示：`el-alert` 或左侧主题色细边块，控制在 1–3 行。
 - 风险警告：`warning`；阻断错误：`negative`；不要用红色表达普通注意事项。
 - 可关闭提示只用于临时信息；关键业务限制必须持续可见。
 
@@ -303,12 +239,8 @@ with ui.element("div").classes(
 
 空状态应解释原因并给一个下一步：
 
-```python
-with ui.column().classes("w-full items-center py-10 gap-1.5"):
-    ui.icon("inbox").classes("text-4xl text-gray-300")
-    ui.label("暂无匹配结果").classes("text-sm font-medium text-gray-700")
-    ui.label("调整筛选条件后重试").classes("text-xs text-gray-500")
-    ui.button("清除筛选", on_click=reset).props("flat dense color=primary")
+```html
+<el-empty description="暂无匹配记录"><el-button @click="reset">重置</el-button></el-empty>
 ```
 
 不要同时提供多个空状态按钮。

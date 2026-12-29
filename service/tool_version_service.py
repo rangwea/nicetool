@@ -89,7 +89,7 @@ def _get_tool(tool_id: int) -> Tool | None:
 
 
 def _tool_name(filename: str) -> str:
-    return filename[:-3] if filename.endswith(".py") else filename
+    return filename[:-3] if filename.endswith(".nt") else filename
 
 
 def _read_local_tool_content(project: str, filename: str) -> str | None:

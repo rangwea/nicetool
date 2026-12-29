@@ -17,11 +17,11 @@ const features = [
     '在可选的 dsh 工作台中描述需求，让 AI 编写草稿。通过校验后再试用临时预览，发布需要单独授权。',
     'Describe the task in the optional dsh workbench. AI drafts the tool and checks it before preview. Publishing requires separate approval.'],
   ['orders', '工具预览', 'Preview', '用真实操作验证结果', 'Check results before release',
-    '在示例的 47 条模拟订单中筛选异常订单，应匹配 24 条。打开详情核对记录，再决定是否发布。',
-    'Filter the 47 sample orders by Flagged. You should see 24 matches. Inspect a record before deciding whether to publish.'],
-  ['chat', 'AI 对话', 'AI chat', '围绕页面数据连续追问', 'Ask about the data on screen',
-    '在销售助手里询问 12 月的销售总额，再切换到 11 月追问差额。工具会向配置的模型提供当前月份和门店数据。',
-    'Ask for December sales, switch to November and ask for the difference. The tool supplies the selected month and store totals to the configured model.'],
+    '在 428 条模拟订单中筛选待发货订单，应匹配 51 条。打开详情核对记录，再决定是否发布。',
+    'Select To ship to see 51 of the 428 sample orders. Inspect a record before deciding whether to publish.'],
+  ['chat', 'AI 对话', 'AI chat', '向共享模型提问', 'Ask the shared model',
+    '从顶部导航打开 AI 对话，向管理员配置的共享模型提问。',
+    'Open AI chat from the navigation bar to ask a question using the configured model.'],
   ['model', '模型配置', 'AI models', '为团队配置共享模型', 'Connect a shared model',
     '管理员可配置 DeepSeek 或 OpenAI 兼容接口，先测试连接再保存。模型密钥在服务端加密保存。',
     'Configure DeepSeek or an OpenAI-compatible endpoint. Test the connection before saving. Provider keys are encrypted on the server.']
@@ -80,6 +80,7 @@ const commands = [
   "docker run -d --name nicetool --network nicetool-net \\\n  -p 127.0.0.1:8000:8000 -e MYSQL_HOST=nicetool-db \\\n  -e MYSQL_DATABASE=nicetool_open -e MYSQL_USER=nicetool \\\n  -e MYSQL_PASSWORD -e STORAGE_SECRET nicetool-open\ndocker logs -f nicetool",
   "CREATE DATABASE nicetool_open CHARACTER SET utf8mb4;\nCREATE USER 'nicetool'@'localhost' IDENTIFIED BY 'REPLACE_WITH_RANDOM_HEX';\nGRANT ALL ON nicetool_open.* TO 'nicetool'@'localhost';",
   "uv sync --python 3.13 --locked\numask 077\ncp -n .env.example .env\nuv run --no-sync python -c 'import secrets; print(\"STORAGE_SECRET=\" + secrets.token_urlsafe(48))' >> .env",
+  "npm ci --prefix frontend --ignore-scripts",
   "uv run --no-sync python main.py"
 ]
 function deploy(index) {

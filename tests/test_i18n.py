@@ -2,7 +2,7 @@ import asyncio
 import unittest
 
 from core.i18n import LocaleMiddleware, language, negotiate, template, tr
-from examples.demo.order_lookup import load_page
+
 
 
 class LocaleTests(unittest.IsolatedAsyncioTestCase):
@@ -19,9 +19,7 @@ class LocaleTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0)
                 self.assertEqual(language(), locale)
                 self.assertEqual(tr('未知业务字段'), '未知业务字段')
-                result = await load_page(1, 10, {'keyword': '', 'status': status})
-                self.assertEqual(result.total, 24)
-                self.assertEqual(result.rows[0]['status'], status)
+                self.assertEqual(await asyncio.to_thread(language), locale)
                 self.assertEqual(template('label="详情" {{ row.title }}'),
                                  'label="Details" {{ row.title }}' if locale == 'en-US'
                                  else 'label="详情" {{ row.title }}')

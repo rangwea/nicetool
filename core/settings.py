@@ -7,7 +7,7 @@ import os
 import secrets
 from dataclasses import dataclass
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _ENV_TYPE_ALIASES = {
@@ -67,8 +67,16 @@ def _resolve_env_config(
 _ENV_CONFIG = _resolve_env_config()
 
 
+class WorkerGrant(BaseModel):
+    variables: list[str] = Field(default_factory=list)
+    enums: list[str] = Field(default_factory=list)
+    datasources: list[str] = Field(default_factory=list)
+
+
 class Settings(BaseSettings):
     """应用配置类"""
+
+    worker_resources: dict[str, WorkerGrant] = Field(default_factory=dict)
 
     # 工具目录配置
     tools_dir: str = Field(default="./tools", description="工具目录路径")
@@ -78,12 +86,12 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535, description="服务器端口")
     debug: bool = Field(default=False, description="调试模式")
 
-    # NiceGUI配置
+    # Web 配置
     storage_secret: str = Field(
         default_factory=lambda: secrets.token_urlsafe(48), repr=False,
-        description="NiceGUI存储密钥",
+        description="Web 存储密钥",
     )
-    nicegui_language: str = Field(default="zh-CN", description="NiceGUI语言设置")
+    default_language: str = Field(default="zh-CN", description="Web 语言设置")
     project_path: str = Field(default="", description="项目路径前缀，如 /portal")
 
     ai_workbench_url: str = Field(
@@ -243,14 +251,6 @@ class Settings(BaseSettings):
             return project_path or "/"
         normalized_path = "/" + path.strip("/")
         return f"{project_path}{normalized_path}" if project_path else normalized_path
-
-    def get_nicegui_config(self) -> dict:
-        """获取NiceGUI配置"""
-        return {
-            "storage_secret": self.storage_secret,
-            "language": self.nicegui_language,
-            "mount_path": self.get_project_path(),
-        }
 
     def get_logging_config(self) -> dict:
         """获取日志配置"""

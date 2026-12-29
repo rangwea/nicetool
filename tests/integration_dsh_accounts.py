@@ -15,7 +15,10 @@ import tempfile
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
-import uvloop
+try:
+    import uvloop
+except ImportError:
+    uvloop = None
 
 
 def deny_landlock():
@@ -44,8 +47,10 @@ def deny_landlock():
 
 
 async def main():
-    assert type(asyncio.get_running_loop()).__module__.startswith("uvloop")
-    print("Running account isolation integration with uvloop", flush=True)
+    loop = type(asyncio.get_running_loop()).__module__
+    if uvloop is not None:
+        assert loop.startswith("uvloop")
+    print("Running account isolation integration with", loop, flush=True)
     deny_landlock()
     with tempfile.TemporaryDirectory(prefix="dsh-accounts-") as temp:
         root = Path(temp)
@@ -564,4 +569,4 @@ async def main():
 
 
 if __name__ == "__main__":
-    uvloop.run(main())
+    (uvloop or asyncio).run(main())

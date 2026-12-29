@@ -1,3 +1,4 @@
+from web_fixture import bundle
 import importlib.util
 import io
 import json
@@ -86,7 +87,7 @@ class ToolDiscoveryTest(TestCase):
             ):
                 tool = Tool(
                     project=project,
-                    filename=f"{name}.py",
+                    filename=f"{name}.nt",
                     display_name=name,
                     description=description,
                     current_version="v1",
@@ -97,11 +98,11 @@ class ToolDiscoveryTest(TestCase):
                     ToolVersion(
                         tool_id=tool.id,
                         version="v1",
-                        content="def main(): pass",
+                        content=bundle(),
                         content_sha256="a" * 64,
                     )
                 )
-            session.add(Tool(project="orders", filename="draft.py"))
+            session.add(Tool(project="orders", filename="draft.nt"))
 
     def card(self, **changes):
         return CapabilityPayload(
@@ -308,7 +309,7 @@ class ToolDiscoveryTest(TestCase):
         pending = self.submit(self.suggest(text="待核验需求"))
         with self.db.session_scope() as session:
             tool = session.exec(
-                select(Tool).where(Tool.filename == "contract.py")
+                select(Tool).where(Tool.filename == "contract.nt")
             ).one()
             tool.current_version = "v2"
             session.add(tool)
@@ -316,7 +317,7 @@ class ToolDiscoveryTest(TestCase):
                 ToolVersion(
                     tool_id=tool.id,
                     version="v2",
-                    content="def main(): return 2",
+                    content=bundle("app = FastAPI()\nvalue = 2"),
                     content_sha256="b" * 64,
                 )
             )
@@ -404,7 +405,7 @@ class ToolDiscoveryTest(TestCase):
     def test_existing_capability_without_verified_field_remains_editable(self):
         with self.db.session_scope() as session:
             tool = session.exec(
-                select(Tool).where(Tool.filename == "contract.py")
+                select(Tool).where(Tool.filename == "contract.nt")
             ).one()
             old = self.card().model_dump(
                 exclude={"expected_revision", "verified_requests"}

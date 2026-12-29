@@ -56,3 +56,30 @@ class MongoDBWrapperTest(unittest.TestCase):
         options = constructor.call_args.kwargs
         self.assertNotIn("tz_aware", options)
         self.assertNotIn("tzinfo", options)
+
+
+class ConnectionLifecycleTest(unittest.TestCase):
+    def test_reload_after_creating_session_closes(self):
+        from sqlmodel import Session, create_engine
+        from core.datasource_manager import DataSourceManager
+
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        DataSource.__table__.create(engine)
+        with patch.object(DataSourceManager, "_load_datasources"):
+            manager = DataSourceManager()
+        with Session(engine) as session:
+            source = DataSource(name="orders", type="mysql", host="localhost",
+                                username="test", password="fixture", port=3306, database="orders")
+            session.add(source)
+            session.flush()
+            manager.add_datasource(source)
+            session.commit()
+        with Session(engine) as session:
+            updated = session.get(DataSource, 1)
+            updated.database = "orders2"
+            manager.reload_datasource(updated)
+            session.commit()
+        self.assertEqual(manager["orders"].url.database, "orders2")
+        manager.remove_datasource("orders")
+        self.assertIsNone(manager.get_datasource("orders"))

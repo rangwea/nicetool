@@ -11,6 +11,11 @@ RUN cp -a /plugin/. .
 COPY plugins/nicetool/skills/nicetool/ /app/plugins/nicetool/skills/nicetool/
 RUN npm run build && npm pack --pack-destination /tmp
 
+FROM node:24-bookworm-slim AS web-build
+WORKDIR /web
+COPY frontend/package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+
 FROM node:24-bookworm-slim AS node-runtime
 WORKDIR /usr/local/lib/nicetool-dsh-runtime
 COPY docker/dsh-runtime/package*.json ./
@@ -40,6 +45,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.29 /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
 COPY . ./
+COPY --from=web-build /web/node_modules frontend/node_modules
 COPY --from=plugin-build /tmp/nicetool-dsh-plugin-0.1.0.tgz /opt/nicetool/dsh-plugin.tgz
 RUN mkdir -p /opt/nicetool/dsh-template \
     && DSH_HOME=/opt/nicetool/dsh-template dsh plugin --profile web add /opt/nicetool/dsh-plugin.tgz

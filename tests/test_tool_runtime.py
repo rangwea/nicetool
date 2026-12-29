@@ -1,76 +1,117 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from service.preview_service import save_preview
-from service.tool_runtime import (
-    ToolEntryPointError,
-    compile_tool,
-    load_tool_entrypoint,
-    load_tool_source,
-    validate_tool_entrypoint,
-)
+from web_fixture import bundle
+
+from service.tool_runtime import unpack, validate_tool_entrypoint
+from service.worker import Pool
 
 
-class ToolRuntimeTest(unittest.TestCase):
-    def test_cache_isolates_modules_and_invalidates_source(self):
-        code = "items=[]\ndef main(): return items"
-        first, _ = load_tool_source("a", code, "a.py")
-        first().append(1)
-        hits = compile_tool.cache_info().hits
-        second, _ = load_tool_source("a", code, "a.py")
-        self.assertEqual(second(), [])
-        self.assertEqual(compile_tool.cache_info().hits, hits + 1)
-        third, _ = load_tool_source("a", code.replace("[]", "[2]"), "a.py")
-        self.assertEqual(third(), [2])
+class Contract(unittest.TestCase):
+    def test_bad_packages(self):
+        for data in [
+            "def main(): pass",
+            "{}",
+            bundle("x = 1"),
+            bundle("app = 1"),
+            bundle(html="bad"),
+            json.dumps({"index.html": "<html>", "server.py": "app = 1", "../x": "bad"}),
+        ]:
+            with self.assertRaises(ValueError):
+                validate_tool_entrypoint(data)
+        with self.assertRaises(SyntaxError):
+            validate_tool_entrypoint(bundle("app = ("))
 
-    def test_validation_and_runtime_enforce_same_entrypoint_contract(self):
-        for source in (
-            "def main(x): pass",
-            "def main(*, y): pass",
-            "def main(): yield 1",
-            "@wrap\ndef main(): pass",
-            "def main(): pass\ndef main(): pass",
-            "def main(): pass\nui.run()",
-        ):
-            with self.subTest(source=source), self.assertRaises(ToolEntryPointError):
-                validate_tool_entrypoint(source)
-            with self.subTest(runtime=source), self.assertRaises(ToolEntryPointError):
-                load_tool_source("invalid", source, "invalid.py")
-        validate_tool_entrypoint(
-            "def main(x=1): pass\nif __name__ == '__main__': ui.run()"
+    def test_checks_without_execution(self):
+        validate_tool_entrypoint(bundle("raise RuntimeError()\napp = FastAPI()"))
+
+
+class Processes(unittest.IsolatedAsyncioTestCase):
+    async def test_worker_reuse_isolation_and_disposal(self):
+        pool = Pool()
+        self.addAsyncCleanup(pool.close)
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "tool.log"
+            files = unpack(
+                bundle("""app = FastAPI()
+import os
+@app.get('/api/info')
+def info():
+    return [os.getpid(), os.getenv("STORAGE_SECRET")]
+""")
+            )
+
+            async def info(key):
+                return (
+                    await pool.request(key, files, log, "GET", "/api/info", None, "")
+                ).json()
+
+            first = await info("one")
+            self.assertIsNone(first[1])
+            self.assertEqual(first, await info("one"))
+            second = await info("two")
+            self.assertNotEqual(first, second)
+            closed = pool.entries["one"]
+            await pool.discard("one")
+            self.assertIsNotNone(closed.process.returncode)
+            self.assertFalse(closed.socket.parent.exists())
+            self.assertEqual(second, await info("two"))
+            workers = list(pool.entries.values())
+            await pool.close()
+            for worker in workers:
+                self.assertIsNotNone(worker.process.returncode)
+                self.assertFalse(worker.socket.parent.exists())
+
+    async def test_named_resources_refresh_and_revoke(self):
+        pool = Pool()
+        self.addAsyncCleanup(pool.close)
+        files = unpack(
+            bundle("""app = FastAPI()
+from core.enum_config import enum_label
+from core.variable_manager import variables
+from core.datasource_manager import db
+@app.get('/api/info')
+def info():
+    try:
+        host=db['sales'].url.host
+    except KeyError:
+        host=None
+    return [variables.get('region'),enum_label('Status','1') if host else None,host]
+""")
         )
+        resources = json.dumps(
+            dict(
+                variables={"region": "East"},
+                enums={"Status": {"values": [{"key": "1", "value": "Paid"}]}},
+                datasources={
+                    "sales": dict(
+                        type="mysql",
+                        host="fixture.invalid",
+                        port=3306,
+                        username="tools",
+                        password="@:/",
+                        database="sales",
+                    )
+                },
+            )
+        ).encode()
+        with tempfile.TemporaryDirectory() as tmp:
 
-    def test_validates_sync_and_async_main(self):
-        self.assertFalse(validate_tool_entrypoint("def main():\n    pass\n"))
-        self.assertTrue(validate_tool_entrypoint("async def main():\n    pass\n"))
+            async def run(config):
+                response = await pool.request(
+                    "panel",
+                    files,
+                    Path(tmp) / "test.log",
+                    "GET",
+                    "/api/info",
+                    None,
+                    "",
+                    resources=config,
+                )
+                self.assertEqual(response.status_code, 200)
+                return response.json()
 
-    def test_rejects_nested_or_missing_main(self):
-        with self.assertRaises(ToolEntryPointError):
-            validate_tool_entrypoint("if True:\n    def main():\n        pass\n")
-
-    def test_loads_callable_main(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "tool.py"
-            path.write_text("def main():\n    return 42\n", encoding="utf-8")
-
-            main, is_async = load_tool_entrypoint("runtime_test_tool", str(path))
-
-            self.assertFalse(is_async)
-            self.assertEqual(main(), 42)
-
-    def test_preview_rejects_content_without_main(self):
-        result = save_preview(
-            preview_key="missing-main-test",
-            content="print('legacy')\n",
-            preview_type="temporary",
-            url="/client/tool/missing-main-test",
-        )
-
-        self.assertFalse(result["success"])
-        self.assertEqual(result["code"], "missing_main")
-        self.assertEqual(result["next_action"], "add_main")
-
-
-if __name__ == "__main__":
-    unittest.main()
+            self.assertEqual(await run(resources), ["East", "Paid", "fixture.invalid"])
+            self.assertEqual(await run(b"{}"), [None, None, None])

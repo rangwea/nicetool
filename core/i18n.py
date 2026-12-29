@@ -5,7 +5,7 @@ import re
 from contextvars import ContextVar
 from pathlib import Path
 
-from nicegui import ui
+
 from starlette.requests import HTTPConnection
 
 from core.settings import settings
@@ -36,7 +36,7 @@ def negotiate(cookie: str | None, accept: str, default: str) -> str:
 
 
 class LocaleMiddleware:
-    """Bind the locale for both initial pages and NiceGUI event handlers."""
+    """Bind the locale for HTTP and WebSocket requests."""
 
     def __init__(self, app):
         self.app = app
@@ -46,7 +46,7 @@ class LocaleMiddleware:
             return await self.app(scope, receive, send)
         request = HTTPConnection(scope)
         lang = negotiate(request.cookies.get(_COOKIE), request.headers.get('accept-language', ''),
-                         settings.nicegui_language)
+                         settings.default_language)
         token = _locale.set(lang)
         try:
             await self.app(scope, receive, send)
@@ -56,11 +56,6 @@ class LocaleMiddleware:
 
 def language() -> str:
     return _locale.get()
-
-
-class LocalizedPage(ui.page):
-    def resolve_language(self):
-        return _locale.get()
 
 
 def tr(text: str) -> str:
@@ -83,8 +78,3 @@ def template(text: str) -> str:
 def switch_action() -> tuple[str, str]:
     label, target = ('中文', 'zh-CN') if _locale.get() == 'en-US' else ('English', 'en-US')
     return label, f"document.cookie='{_COOKIE}={target}; Path=/; Max-Age=31536000; SameSite=Lax'; location.reload()"
-
-
-def language_switch():
-    label, action = switch_action()
-    ui.button(label, icon='language').props('flat dense no-caps').on('click', js_handler=f'() => {{ {action} }}')

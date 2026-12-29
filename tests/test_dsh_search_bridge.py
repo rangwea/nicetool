@@ -1,3 +1,4 @@
+from web_fixture import bundle
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -34,7 +35,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             model.__table__.create(self.engine)
         with Session(self.engine) as session:
             for project in ("one", "two"):
-                tool = Tool(project=project, filename="lookup.py", current_version="v1")
+                tool = Tool(project=project, filename="lookup.nt", current_version="v1")
                 session.add(tool)
                 session.flush()
                 session.add(
@@ -42,7 +43,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                         tool_id=tool.id,
                         version="v1",
                         status="published",
-                        content="def main(): pass",
+                        content=bundle(),
                         content_sha256="a" * 64,
                     )
                 )

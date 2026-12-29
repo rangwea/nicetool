@@ -25,11 +25,11 @@ LOG_BASE_DIR = Path("logs")
 LOG_TOOLS_DIR = LOG_BASE_DIR / "tools"
 """tool 日志按名称分目录: logs/tools/{tool_type}/{tool_name}/"""
 
-_TMP_DIR = Path("/tmp/nicegui_client_tools")
-"""预览临时文件目录: /tmp/nicegui_client_tools/{token}.py"""
+_TMP_DIR = Path("/tmp/nicetool_web_previews")
+"""预览临时文件目录: /tmp/nicetool_web_previews/{token}.nt"""
 
 _PREVIEW_LOG_DIR = _TMP_DIR / "_logs"
-"""预览临时日志目录: /tmp/nicegui_client_tools/_logs/{token}.log"""
+"""预览临时日志目录: /tmp/nicetool_web_previews/_logs/{token}.log"""
 
 # ── 日志格式 ────────────────────────────────────────────────────────────────────
 _CONSOLE_FORMAT = (
@@ -178,7 +178,7 @@ def get_tool_logger(tool_type: str, tool_name: str):
 
 
 def get_preview_logger(token: str):
-    """获取预览临时日志器，日志写入 nicegui_client_tools/_logs/{token}.log
+    """获取预览临时日志器，日志写入 nicetool_web_previews/_logs/{token}.log
 
     Args:
         token: 预览工具的唯一 token
@@ -204,9 +204,6 @@ def preview_log_context(token: str):
 
     在此上下文内执行的所有代码产生的日志（包括标准 logging 被拦截转发的日志）
     都会自动附带 preview_token，从而被写入对应的预览日志文件。
-
-    注意：对于 NiceGUI 事件回调（如按钮点击），由于回调在独立的 async context 中执行，
-    ContextVar 的值不会自动继承。所以需要配合 setup_preview_logging() 使用。
 
     用法::
 

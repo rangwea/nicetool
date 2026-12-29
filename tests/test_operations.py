@@ -1,3 +1,4 @@
+from web_fixture import bundle
 import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -83,7 +84,7 @@ class OperationsTests(unittest.TestCase):
                     Tool(
                         id=tid,
                         project=project,
-                        filename=f"tool_{tid}.py",
+                        filename=f"tool_{tid}.nt",
                         display_name=f"工具 {tid}",
                         current_version="v1" if tid != 3 else None,
                     )
@@ -93,7 +94,7 @@ class OperationsTests(unittest.TestCase):
                         ToolVersion(
                             tool_id=tid,
                             version="v1",
-                            content="def main(): pass",
+                            content=bundle(),
                             content_sha256="a" * 64,
                         )
                     )
@@ -185,7 +186,7 @@ class OperationsTests(unittest.TestCase):
                 ToolVersion(
                     tool_id=1,
                     version="v2",
-                    content="def main(): pass",
+                    content=bundle(),
                     content_sha256="b" * 64,
                 )
             )

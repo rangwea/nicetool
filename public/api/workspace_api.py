@@ -22,7 +22,7 @@ def publisher(request):
     return user
 
 
-def administrator(request):
+def administrator(request: Request):
     user = require_admin(request)
     if request.headers.get("Authorization", "").startswith("Bearer "):
         scopes = getattr(request.state, "auth_token_scopes", set())

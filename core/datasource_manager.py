@@ -6,7 +6,7 @@
 from typing import Dict, Optional
 from zoneinfo import ZoneInfo
 from sqlmodel import Session, select
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.pool import QueuePool
 from pymongo import MongoClient
 from contextlib import contextmanager
@@ -22,7 +22,8 @@ class DatabaseWrapper:
     """数据库连接包装器基类"""
 
     def __init__(self, config: DataSource):
-        self.config = config
+        # The connection outlives the SQLModel session and its expired attributes.
+        self.config = DataSource(**config.model_dump())
         self.client = None
 
     def connect(self):
@@ -177,39 +178,16 @@ class DataSourceManager:
                 return
 
             with db_manager.session_scope() as session:
+                # On first launch the manager is imported before schema creation.
+                if not inspect(session.connection()).has_table(DataSource.__tablename__):
+                    return
                 statement = select(DataSource).where(DataSource.is_active)
                 datasources = session.exec(statement).all()
 
                 # 在会话内初始化所有连接
                 for ds in datasources:
                     try:
-                        # 确保所有属性都在会话内访问
-                        # 创建一个新的DataSource对象,复制所有属性
-                        ds_copy = DataSource(
-                            id=ds.id,
-                            name=ds.name,
-                            type=ds.type,
-                            host=ds.host,
-                            port=ds.port,
-                            username=ds.username,
-                            password=ds.password,
-                            database=ds.database,
-                            description=ds.description,
-                            is_active=ds.is_active,
-                            charset=ds.charset,
-                            pool_size=ds.pool_size,
-                            max_overflow=ds.max_overflow,
-                            pool_timeout=ds.pool_timeout,
-                            pool_recycle=ds.pool_recycle,
-                            auth_source=ds.auth_source,
-                            replica_set=ds.replica_set,
-                            min_pool_size=ds.min_pool_size,
-                            max_pool_size=ds.max_pool_size,
-                            timezone=ds.timezone,
-                            created_at=ds.created_at,
-                            updated_at=ds.updated_at,
-                        )
-                        self._init_connection(ds_copy)
+                        self._init_connection(ds)
                     except Exception as e:
                         logger.error(f"初始化数据源 '{ds.name}' 失败: {e}")
 

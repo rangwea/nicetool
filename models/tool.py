@@ -1,7 +1,7 @@
 """
 Tool 模型
 支持 Tool 的 CRUD 操作和版本管理
-元数据从文件 header 注释解析，MySQL 作为索引/缓存
+元数据从 server.py 文档字符串解析，MySQL 保存完整工具版本
 """
 
 from datetime import datetime
@@ -30,7 +30,7 @@ class ToolBase(SQLModel):
         index=True,
     )
     filename: str = Field(
-        description="文件名（如 tool_query.py）",
+        description="文件名（如 tool_query.nt）",
         max_length=200,
     )
     display_name: str = Field(

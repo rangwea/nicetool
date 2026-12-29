@@ -1,6 +1,11 @@
 import unittest
 
-from service.tool_metadata import parse_tool_metadata
+import json
+from service.tool_metadata import parse_tool_metadata as parse_bundle
+
+
+def parse_tool_metadata(source):
+    return parse_bundle(json.dumps({"index.html": "<html></html>", "server.py": source}))
 
 
 class ToolMetadataTest(unittest.TestCase):

@@ -7,8 +7,8 @@ import {WorkbenchPanel,CurrentToolStatus} from '../src/workbench.tsx';
 let seq=0;
 function call(id:string,name:string,args:unknown){return {type:'event',event:{type:'tool/call',seq:++seq,data:{callId:id,name,arguments:JSON.stringify(args)}}};}
 function result(id:string,value:unknown,isError=false){return {type:'event',event:{type:'tool/result',seq:++seq,data:{message:{source:{callId:id},isError,content:[{type:'text',text:JSON.stringify(value)}]}}}};}
-const path='tools/demo/hello.py';
-function history(){return [call('write','nicetool_write_file',{path,content:'description: 输入姓名后问好\nui.page_title("问好工具")'}),result('write',{kind:'nicetool.file',path,sha256:'v1',change_summary:'增加姓名输入和问好按钮'}),call('check','nicetool_validate',{path}),result('check',{kind:'nicetool.validation',path,sha256:'v1',valid:true,diagnostics:'checked'}),call('preview','nicetool_preview',{path}),result('preview',{kind:'nicetool.preview',path,sha256:'v1',url:'https://test.example/client/tool/key',key:'key'})];}
+const path='tools/demo/hello/server.py';
+function history(){return [call('write','nicetool_write_file',{path,content:'description: 输入姓名后问好\nname: 问好工具'}),result('write',{kind:'nicetool.file',path,sha256:'v1',change_summary:'增加姓名输入和问好按钮'}),call('check','nicetool_validate',{path}),result('check',{kind:'nicetool.validation',path,sha256:'v1',valid:true,diagnostics:'checked'}),call('preview','nicetool_preview',{path}),result('preview',{kind:'nicetool.preview',path,sha256:'v1',url:'https://test.example/client/tool/key',key:'key'})];}
 test('replay reconstructs current tool, version, status and modification history without API calls',()=>{
   const events=history();const first=deriveWorkbench(events);const replay=deriveWorkbench([...events].reverse());
   assert.deepEqual(first,replay);assert.equal(first.current?.title,'问好工具');assert.equal(first.current?.stage,'ready');assert.equal(previewCurrent(first.current),true);
@@ -27,9 +27,9 @@ test('processing and failures use honest user-facing states',()=>{
   assert.equal(deriveWorkbench(events).current?.stage,'error');assert.equal(previewCurrent(deriveWorkbench(events).current),false);
 });
 test('sessions and tools do not share mutable state; new tools do not inherit earlier preview',()=>{
-  const events=history();const other='tools/demo/second.py';events.push(call('second','nicetool_write_file',{path:other}),result('second',{kind:'nicetool.file',path:other,sha256:'v3'}));
+  const events=history();const other='tools/demo/second/server.py';events.push(call('second','nicetool_write_file',{path:other}),result('second',{kind:'nicetool.file',path:other,sha256:'v3'}));
   assert.equal(deriveWorkbench(events).current?.preview,undefined);assert.equal(deriveWorkbench([]).current,undefined);
-  assert.equal(deriveWorkbench(history()).current?.path,path);
+  assert.equal(deriveWorkbench(history()).current?.path,"tools/demo/hello");
 });
 test('panel is for conversational editing: preview, explanation, history; no source editor',()=>{
   const state=deriveWorkbench(history());
@@ -50,4 +50,16 @@ test('failed editing exposes a repair action without showing raw diagnostics by 
   const props={useWorkbench:(select:Function)=>select(state),requestFix:async()=>{}} as unknown as Parameters<typeof WorkbenchPanel>[0];
   const html=renderToStaticMarkup(React.createElement(WorkbenchPanel,props));
   assert.match(html,/让 AI 修复/);assert.ok(!html.includes('internal source traceback'));assert.ok(!html.includes('<iframe'));
+});
+test('two files share a tool, and edits invalidate the bundle preview',()=>{
+  const dir='tools/demo/hello';
+  const htmlPath=dir+'/index.html';
+  const events=history();
+  events.push(call('html','nicetool_write_file',{path:htmlPath}),result('html',{kind:'nicetool.file',path:htmlPath,sha256:'h2'}));
+  assert.equal(previewCurrent(deriveWorkbench(events).current),false);
+  events.push(call('new','nicetool_preview',{path:dir}),result('new',{kind:'nicetool.preview',path:dir,sha256:'bundle',url:'https://test.example/client/tool/new',key:'new'}));
+  const tool=deriveWorkbench(events).current;
+  assert.equal(tool?.path,dir);
+  assert.equal(previewCurrent(tool),true);
+  assert.equal(tool?.history.length,5);
 });

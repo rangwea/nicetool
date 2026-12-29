@@ -1,0 +1,184 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>NiceTool</title>
+<style>
+  body {
+    margin: 0;
+    background: #f5f7fb;
+    font: 15px system-ui;
+  }
+  iframe {
+    border: 0;
+    width: 100%;
+    height: 100dvh;
+    display: block;
+  }
+  p {
+    padding: 24px;
+  }
+</style>
+<p>Loading…</p>
+<script>
+  const ongoing = new Set()
+  window.addEventListener('pagehide', () => ongoing.forEach((c) => c.abort()))
+  const parts = location.pathname
+    .slice('__ROOT__'.length + 1)
+    .split('/')
+    .map(decodeURIComponent)
+  const path =
+    parts[0] === 'client'
+      ? ['preview', parts[2], parts[3] || '-']
+      : parts[0] === 'workspaces'
+        ? ['workspace', parts[1], parts[3]]
+        : ['tool', parts[2], parts[3]]
+  const base = '__ROOT__/api/web/run/' + path.map(encodeURIComponent).join('/')
+  const panel =
+    path[0] === 'workspace'
+      ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join(
+          '',
+        )
+      : ''
+  window.releasePanel = (send = window.fetch.bind(window)) => {
+    if (!panel || !revision) return
+    const url = base + '/' + revision + '/panel/' + panel
+    revision = ''
+    send(url, { method: 'DELETE', keepalive: true }).catch(() => {})
+  }
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) window.releasePanel()
+  })
+  let revision = '',
+    frame
+  // Runs in the opaque-origin document. Only fetch('/api/...') crosses this boundary.
+  function install(language) {
+    window.NiceTool = Object.freeze({ language })
+    window.fetch = async (input, options = {}) => {
+      const req = new Request(input instanceof Request ? input : new URL(input, document.baseURI), options)
+      const port = new MessageChannel()
+      const body = ['GET', 'HEAD'].includes(req.method) ? null : await req.arrayBuffer()
+      return new Promise((resolve, reject) => {
+        port.port1.onmessage = ({ data }) => {
+          if (!data.stream) port.port1.close()
+          if (data.stream) {
+            resolve(
+              new Response(data.stream, { status: data.status, headers: { 'content-type': data.type } }),
+            )
+            return
+          }
+          if (data.error) reject(new Error(data.error))
+          else
+            resolve(
+              new Response([204, 205, 304].includes(data.status) ? null : data.body, {
+                status: data.status,
+                headers: { 'content-type': data.type },
+              }),
+            )
+        }
+        if (req.signal.aborted) return reject(req.signal.reason)
+        req.signal.addEventListener('abort', () => port.port1.postMessage('abort'), { once: true })
+        parent.postMessage(
+          { url: req.url, method: req.method, body, type: req.headers.get('content-type') || '' },
+          '*',
+          [port.port2],
+        )
+      })
+    }
+  }
+  window.addEventListener('message', async (e) => {
+    if (!frame || e.source !== frame.contentWindow || !e.ports.length) return
+    const port = e.ports[0]
+    try {
+      const { url, method, type, body } = e.data,
+        u = new URL(url)
+      if (
+        u.origin !== location.origin ||
+        !u.pathname.startsWith('/api/') ||
+        !['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].includes(method)
+      )
+        throw Error('Only tool /api/ routes are available')
+      const chat = u.pathname === '/api/_nicetool/chat' && method === 'POST'
+      const controller = new AbortController()
+      port.onmessage = () => controller.abort()
+      const res = await fetch(base + '/' + revision + (chat ? '/conversation' : u.pathname + u.search), {
+        signal: controller.signal,
+        method,
+        body,
+        headers: { 'X-NiceTool': 'frame', 'X-NiceTool-Panel': panel, 'content-type': type },
+        redirect: 'error',
+      })
+      if (chat && res.ok) {
+        ongoing.add(controller)
+        const channel = new TransformStream()
+        res.body
+          .pipeTo(channel.writable)
+          .catch(() => {})
+          .finally(() => {
+            ongoing.delete(controller)
+            port.close()
+          })
+        port.postMessage(
+          { stream: channel.readable, status: res.status, type: res.headers.get('content-type') },
+          [channel.readable],
+        )
+        return
+      }
+      const buffer = await res.arrayBuffer()
+      port.postMessage({ body: buffer, status: res.status, type: res.headers.get('content-type') }, [
+        buffer,
+      ])
+    } catch (err) {
+      port.postMessage({ error: err.message })
+    }
+  })
+  async function refresh() {
+    try {
+      const res = await fetch(base + '?rev=' + revision, { cache: 'no-store' })
+      if (!res.ok) throw Error((await res.json()).detail || res.status)
+      const data = await res.json()
+      if (data.revision === revision) return
+      ongoing.forEach((c) => c.abort())
+      revision = data.revision
+      frame = document.createElement('iframe')
+      frame.sandbox = 'allow-scripts allow-downloads'
+      const head =
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'\"><base href=\"" +
+        location.origin +
+        '/"><script>(' +
+        install.toString() +
+        ')(' +
+        JSON.stringify(data.language) +
+        ')<\/script>'
+      const html = data.html.replace(/(src|href)=(['"])[/]assets[/]/gi, '$1=$2__ROOT__/assets/')
+      frame.srcdoc = /<head\b[^>]*>/i.test(html)
+        ? html.replace(/<head\b[^>]*>/i, (m) => m + head)
+        : head + html
+      if (path[0] !== 'workspace' && window.top === window) {
+        const nav = document.createElement('header')
+        nav.style = 'background:white;padding:0 16px;height:44px;display:flex;align-items:center;gap:16px'
+        const back = document.createElement('a')
+        back.href = '__ROOT__/user/index'
+        const en = data.language === 'en-US'
+        back.textContent = en ? '← Marketplace' : '← 返回工具市场'
+        back.style = 'color:#1677ff;text-decoration:none'
+        const name = document.createElement('strong')
+        name.textContent = new DOMParser().parseFromString(data.html, 'text/html').title || parts.at(-1)
+        document.title = name.textContent
+        const toggle = document.createElement('button')
+        toggle.textContent = en ? '中文' : 'English'
+        toggle.style = 'margin-left:auto;border:none;cursor:pointer;background:white'
+        toggle.onclick = () => {
+          document.cookie = 'nicetool_language=' + (en ? 'zh-CN' : 'en-US') + '; Path=/; SameSite=Lax'
+          location.reload()
+        }
+        nav.append(back, name, path[0] === 'preview' ? (en ? 'Preview' : '预览') : parts[2], toggle)
+        frame.style.height = 'calc(100dvh - 44px)'
+        document.body.replaceChildren(nav, frame)
+      } else document.body.replaceChildren(frame)
+    } catch (err) {
+      if (!frame) document.querySelector('p').textContent = err.message
+    } finally {
+      if (path[0] === 'preview') setTimeout(refresh, 1200)
+    }
+  }
+  refresh()
+</script>

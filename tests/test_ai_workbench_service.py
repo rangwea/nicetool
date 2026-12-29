@@ -40,7 +40,7 @@ class WorkbenchLinkTests(unittest.TestCase):
             public_url="https://preview.example.com/portal",
         )
         self.assertEqual(config.get_project_path(), "")
-        self.assertEqual(config.get_nicegui_config()["mount_path"], "")
+        self.assertEqual(config.get_project_path(), "")
         self.assertEqual(config.path_for("/user/index"), "/user/index")
         self.assertEqual(
             config.get_ai_workbench_url(),

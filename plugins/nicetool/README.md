@@ -34,7 +34,7 @@ The plugin does not contain NiceTool access tokens or local environment configur
 
 ## Independent skills
 
-`skills/nicetool` is unchanged. `nicetool-search` provides search and capability
+`skills/nicetool` creates and validates two-file Vue 3 + FastAPI tools. `nicetool-search` provides search and capability
 reads; `nicetool-analysis` provides bounded read-only datasource queries.
 
 Both read `~/.config/nicetool/config.toml` (or NICETOOL_CONFIG), using independent

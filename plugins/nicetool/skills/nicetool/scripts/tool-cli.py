@@ -25,16 +25,16 @@ Tool CLI - 工具管理命令行工具
     python scripts/tool-cli.py get demo-tools hello
 
     # 本地创建工具文件（从文件；不调用服务端 create）
-    python scripts/tool-cli.py create demo-tools my-tool --file ./my-tool.py --tags data,export
+    python scripts/tool-cli.py create demo-tools my-tool --file ./my-tool --tags data,export
 
     # 本地创建工具文件（从 stdin）
     echo "..." | python scripts/tool-cli.py create demo-tools my-tool --stdin
 
-    # 发布工具（默认上传 tools/{project}/{name}.py 内容）
+    # 发布工具（默认上传 tools/{project}/{name} 内容）
     python scripts/tool-cli.py publish demo-tools hello
 
     # 从指定文件发布工具
-    python scripts/tool-cli.py publish demo-tools hello --file ./hello.py
+    python scripts/tool-cli.py publish demo-tools hello --file ./hello
 
     # 查看正式工具状态
     python scripts/tool-cli.py status demo-tools hello
@@ -43,10 +43,10 @@ Tool CLI - 工具管理命令行工具
     python scripts/tool-cli.py delete demo-tools hello
 
     # 固定预览工具（推荐给 Agent 生成流程）
-    python scripts/tool-cli.py preview demo-tools hello --file ./draft.py
+    python scripts/tool-cli.py preview demo-tools hello --file ./draft
 
     # 临时预览工具
-    python scripts/tool-cli.py preview --file ./draft.py
+    python scripts/tool-cli.py preview --file ./draft
 
     # 获取所有工具项目
     python scripts/tool-cli.py projects
@@ -394,9 +394,7 @@ def cmd_get(args):
 
     if args.output:
         output_path = resolve_file_path(args.output)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, "w", encoding="utf-8") as f:
-            f.write(content)
+        extract(output_path, content)
         _write_sidecar(
             output_path,
             {
@@ -446,98 +444,34 @@ def cmd_get(args):
     print(content)
 
 
-def _read_tool_content(args) -> str:
-    """从 --file 或 --stdin 读取工具代码。"""
+FILES = ("index.html", "server.py")
+SCENES = ("web",)
+
+
+def pack(directory):
+    return json.dumps({k: (directory / k).read_text(encoding="utf-8") for k in FILES}, ensure_ascii=False)
+
+
+def extract(directory, content):
+    files = json.loads(content)
+    directory.mkdir(parents=True, exist_ok=True)
+    for k in FILES:
+        (directory / k).write_text(files[k], encoding="utf-8")
+
+
+def _read_tool_content(args):
     if args.file:
-        file_path = resolve_file_path(args.file)
-        with open(file_path, "r", encoding="utf-8") as f:
-            return f.read()
+        path = resolve_file_path(args.file)
+        return pack(path) if path.is_dir() else path.read_text(encoding="utf-8")
     if args.stdin:
         return sys.stdin.read()
-    print("错误: 必须指定 --file 或 --stdin", file=sys.stderr)
-    sys.exit(1)
+    raise SystemExit("请用 --file 指定工具目录，或 --stdin 输入 JSON 包")
 
 
-def _read_publish_content(args) -> str:
-    """读取 publish 要上传的工具代码。"""
+def _read_publish_content(args):
     if args.file or args.stdin:
         return _read_tool_content(args)
-
-    project_root = resolve_project_root()
-    local_path = project_root / "tools" / args.project / f"{args.name}.py"
-    if not local_path.is_file():
-        print(
-            f"错误: 本地工具文件不存在: {local_path}；请指定 --file 或 --stdin",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-    with open(local_path, "r", encoding="utf-8") as f:
-        return f.read()
-
-
-SCENES = ("simple", "query", "crud", "master-detail", "batch", "dashboard", "api")
-
-
-def render_scene(args):
-    path = (
-        Path(__file__).resolve().parents[1] / "references" / f"{args.template}-tool.py"
-    )
-    source = path.read_text(encoding="utf-8")
-    doc = ast.parse(source).body[0]
-    metadata = dict(
-        line.split(": ", 1) for line in doc.value.value.splitlines() if line
-    )
-    today = datetime.now().strftime("%Y-%m-%d")
-    metadata.update(
-        project=args.project, name=args.name, created_at=today, updated_at=today
-    )
-    for key in ("description", "creator", "tags"):
-        if getattr(args, key):
-            metadata[key] = getattr(args, key)
-    if any(
-        len(value.splitlines()) != 1 or not value.strip() or value != value.strip()
-        for value in metadata.values()
-    ):
-        raise SystemExit("元数据必须是非空单行文本，且首尾不能有空白")
-    header = "\n".join(f"{key}: {value}" for key, value in metadata.items())
-    body = "".join(source.splitlines(keepends=True)[doc.end_lineno :])
-    if args.title:
-        body = (
-            body[: body.rindex("    ui.run(")]
-            + f"    ui.run(title={args.title!r}, port=8080, show=True)\n"
-        )
-    return '"""\n' + header.replace("\\", "\\\\").replace('"', '\\"') + '\n"""\n' + body
-
-
-def _generate_local_tool_template(args) -> str:
-    """生成本地 create 使用的最小 NiceTool 模板。"""
-    today = datetime.now().strftime("%Y-%m-%d")
-    title = args.title or args.name.replace("_", " ").replace("-", " ").title()
-    description = args.description or f"{title} tool"
-    creator = args.creator or "tool-cli"
-    tags = args.tags or "local,draft"
-    return f'''"""
-project: {args.project}
-name: {args.name}
-description: {description}
-creator: {creator}
-created_at: {today}
-updated_at: {today}
-tags: {tags}
-"""
-
-from nicegui import ui
-
-
-def main():
-    ui.label("{title}").classes("text-lg font-medium")
-
-
-if __name__ in {{"__main__", "__mp_main__"}}:
-    main()
-    ui.run(title="{title}", port=8080, show=True)
-'''
+    return pack(resolve_project_root() / "tools" / args.project / args.name)
 
 
 def _sidecar_path(file_path: Path) -> Path:
@@ -554,20 +488,18 @@ def _write_sidecar(file_path: Path, data: dict):
 
 def cmd_create(args):
     """本地创建工具文件，不调用服务端 create。"""
-    if args.template:
-        if any(
-            Path(part).name != part or part in {"", ".", ".."} or "\\" in part
-            for part in (args.project, args.name)
-        ):
-            raise SystemExit("项目和工具名不能包含目录")
-        content = render_scene(args)
-    elif args.file or args.stdin:
+    if any(Path(x).name != x or x in ("", ".", "..") or chr(92) in x for x in (args.project,args.name)):
+        raise SystemExit("项目和工具名不能包含目录")
+    if args.file or args.stdin:
         content = _read_tool_content(args)
     else:
-        content = _generate_local_tool_template(args)
-    project_root = resolve_project_root()
-    output_path = project_root / "tools" / args.project / f"{args.name}.py"
-
+        files = json.loads(pack(Path(__file__).resolve().parents[1] / "references/web"))
+        meta = dict(project=args.project, name=args.title or args.name, description=args.description or args.name,
+                    creator=args.creator or "tool-cli", tags=args.tags or "demo")
+        header = chr(10).join(f"{k}: {v}" for k,v in meta.items())
+        files["server.py"] = repr(header) + chr(10) + files["server.py"].split('"""',2)[2]
+        content = json.dumps(files, ensure_ascii=False)
+    output_path = resolve_project_root() / "tools" / args.project / args.name
     if output_path.exists():
         message = f"工具已存在: {output_path}"
         if args.json:
@@ -582,9 +514,7 @@ def cmd_create(args):
             print(f"✗ {message}", file=sys.stderr)
         sys.exit(1)
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    extract(output_path, content)
 
     result = {
         "success": True,
@@ -725,8 +655,21 @@ def cmd_preview(args):
             "固定预览必须同时提供 project 和 name",
         )
 
-    content = _read_tool_content(args)
+    import runpy
 
+    content = _read_tool_content(args)
+    validator = runpy.run_path(str(Path(__file__).with_name("validate-tool.py")))
+    try:
+        validator["validate_tool_entrypoint"](content)
+    except (ValueError, SyntaxError) as exc:
+        raise ApiError(422, {
+            "success": False, "code": "validation_failed", "message": str(exc),
+            "next_action": "fix_tool",
+        }, str(exc)) from exc
+    return upload_preview(args, content)
+
+
+def upload_preview(args, content):
     if args.project and args.name:
         url = f"{args.server}/api/tools/preview/{args.project}/{args.name}"
     else:
@@ -1069,9 +1012,9 @@ def main():
     create_parser.add_argument("name", help="工具名称")
     source = create_parser.add_mutually_exclusive_group()
     source.add_argument(
-        "--template", choices=SCENES, help="从内置场景生成本地单文件工具"
+        "--template", choices=SCENES, help="从内置场景生成本地双文件工具"
     )
-    source.add_argument("--file", "-f", help="从文件读取代码")
+    source.add_argument("--file", "-f", help="读取工具目录或 JSON 包")
     source.add_argument("--stdin", action="store_true", help="从标准输入读取代码")
     create_parser.add_argument("--title", help="工具标题")
     create_parser.add_argument("--description", help="工具描述")
@@ -1083,7 +1026,7 @@ def main():
     publish_parser = subparsers.add_parser("publish", help="上传工具内容并发布")
     publish_parser.add_argument("project", help="所属项目")
     publish_parser.add_argument("name", help="工具名称")
-    publish_parser.add_argument("--file", "-f", help="从文件读取代码")
+    publish_parser.add_argument("--file", "-f", help="读取工具目录或 JSON 包")
     publish_parser.add_argument(
         "--stdin", action="store_true", help="从标准输入读取代码"
     )
@@ -1109,7 +1052,7 @@ def main():
     preview_parser = subparsers.add_parser("preview", help="预览工具")
     preview_parser.add_argument("project", nargs="?", help="固定预览所属项目")
     preview_parser.add_argument("name", nargs="?", help="固定预览工具名称")
-    preview_parser.add_argument("--file", "-f", help="从文件读取代码")
+    preview_parser.add_argument("--file", "-f", help="读取工具目录或 JSON 包")
     preview_parser.add_argument(
         "--stdin", action="store_true", help="从标准输入读取代码"
     )

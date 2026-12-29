@@ -1,6 +1,6 @@
 """Tool preview storage helpers.
 
-Preview code is stored under /tmp so it can be executed by the NiceGUI preview
+Preview code is stored under /tmp so it can be executed by the Web preview
 route without persisting into the real tools directory. Temporary previews keep
 their random token behavior; fixed previews use username/tool_name in the URL
 and overwrite the same backing file on every upload.
@@ -45,7 +45,7 @@ def validate_preview_key(preview_key: str) -> str | None:
 
 
 def get_preview_file(preview_key: str) -> Path:
-    return _TMP_DIR / f"{preview_key}.py"
+    return _TMP_DIR / f"{preview_key}.nt"
 
 
 def get_preview_url(preview_key: str) -> str:
@@ -71,16 +71,11 @@ def get_fixed_preview_url(username: str, tool_name: str) -> str:
 
 
 def _extract_title(code_file: Path) -> str:
+    from service.tool_metadata import parse_tool_metadata
     try:
-        with open(code_file, encoding="utf-8") as f:
-            first_lines = f.read(500)
-        for line in first_lines.split("\n"):
-            stripped = line.strip()
-            if stripped.startswith("name:"):
-                return stripped[5:].strip()
-    except Exception:
+        return parse_tool_metadata(code_file.read_text(encoding="utf-8")).get("name", "")
+    except (OSError, ValueError, SyntaxError):
         return ""
-    return ""
 
 
 def _write_metadata(preview_key: str, metadata: dict) -> None:
@@ -136,7 +131,7 @@ def save_preview(
     username: str | None = None,
     tool_name: str | None = None,
 ) -> dict:
-    """Validate Python code, write the preview file, and update metadata."""
+    """Validate both files, write the preview file, and update metadata."""
     preview_logger = get_preview_logger(preview_key)
     content = content.strip()
     if not content:
@@ -164,18 +159,19 @@ def save_preview(
         return {
             "success": False,
             "status_code": 400,
-            "code": "missing_main",
+            "code": "invalid_bundle",
             "error": message,
             "message": message,
-            "next_action": "add_main",
+            "next_action": "fix_bundle",
         }
 
     _TMP_DIR.mkdir(parents=True, exist_ok=True)
     filepath = get_preview_file(preview_key)
 
     try:
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.write(content)
+        tmp = filepath.with_suffix("." + uuid.uuid4().hex)
+        tmp.write_text(content, encoding="utf-8")
+        tmp.replace(filepath)
     except Exception as e:
         preview_logger.error(f"写入预览工具文件失败: {e}")
         return {"success": False, "status_code": 500, "error": f"写入临时文件失败: {e}"}
@@ -199,7 +195,7 @@ def save_preview(
         "url": url,
         "preview_url": url,
         "log_url": get_preview_log_url(preview_key),
-        "message": "预览已更新，刷新固定预览页面即可查看最新代码"
+        "message": "预览已更新，固定预览页面将自动刷新"
         if preview_type == "fixed"
         else "上传成功，访问 url 即可预览工具",
     }
@@ -212,7 +208,7 @@ def list_previews() -> list[dict]:
 
     previews = []
     for code_file in sorted(
-        _TMP_DIR.glob("*.py"), key=lambda p: p.stat().st_mtime, reverse=True
+        _TMP_DIR.glob("*.nt"), key=lambda p: p.stat().st_mtime, reverse=True
     ):
         preview_key = code_file.stem
         log_file = _PREVIEW_LOG_DIR / f"{preview_key}.log"

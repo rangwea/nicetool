@@ -1,0 +1,356 @@
+<section v-if="view==='admin'" class="admin">
+  <aside class="admin-nav" :aria-label="t('平台管理','Administration')">
+    <a class="admin-brand" :href="root+'/'">
+      <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
+        <rect x="1" y="1" width="38" height="38" rx="11" fill="#000"/>
+        <path d="M13 28V12l14 16V12" fill="none" stroke="white" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>NiceTool<small>{{t('平台管理','Administration')}}</small></span>
+    </a>
+    <button v-for="(label,key) in sections" :key="key" :aria-current="key===kind?'page':null"
+      :class="{active:key===kind}" @click="select(key)">
+      <svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path :d="icons[key]" fill-rule="evenodd" fill="currentColor"/>
+      </svg>
+      <span>{{label}}</span>
+      <svg v-if="key===kind" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <path d="m4 3 3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      </svg>
+    </button>
+  </aside>
+  <div class="grow content" :class="{'workspace-list':kind==='spaces'}">
+    <div class="row admin-heading">
+      <h1 class="grow">{{sections[kind]}}</h1>
+      <el-button v-if="kind==='model'||kind==='style'" @click="select(kind)">{{t('刷新数据','Refresh')}}</el-button>
+    </div>
+    <div v-if="kind==='model'" class="panel" style="max-width: 720px">
+      <el-form label-position="top">
+        <el-form-item class="floating populated" :label="t('供应商','Provider')"
+          ><el-select v-model="model.provider" @change="providerChanged"
+            ><el-option value="openai-compatible" label="OpenAI compatible"></el-option
+            ><el-option value="deepseek" label="DeepSeek"></el-option></el-select
+        ></el-form-item>
+        <el-form-item class="floating" :class="{populated:filled(model.base_url)}" label="API Base URL"><el-input v-model="model.base_url"></el-input></el-form-item>
+        <el-form-item :class="{floating:!hasKey||replaceKey,populated:filled(model.api_key)||hasKey}" label="API Key">
+          <div v-if="hasKey && !replaceKey" class="row">
+            <el-tag type="success">{{t('已配置','Configured')}}</el-tag>
+            <el-button @click="replaceKey=true">{{t('更换 Key','Replace key')}}</el-button>
+          </div>
+          <el-input v-else
+            type="password"
+            show-password
+            v-model="model.api_key"
+            :placeholder="hasKey?t('留空保留当前密钥','Leave blank to keep current key'):''"
+          ></el-input
+        ></el-form-item>
+        <el-form-item class="floating" :class="{populated:filled(model.model)}" :label="t('模型 ID','Model ID')"
+          ><el-select filterable allow-create default-first-option v-model="model.model"
+            ><el-option v-for="id in modelIds" :value="id"></el-option></el-select
+        ></el-form-item>
+        <el-switch
+          v-model="model.enabled"
+          :active-text="t('启用共享模型','Enable shared model')"
+        ></el-switch>
+        <div class="row">
+          <el-button @click="probe('models')">{{t('获取可用模型','Fetch models')}}</el-button
+          ><el-button @click="probe('test')"
+            >{{t('测试当前配置（不保存）','Test without saving')}}</el-button
+          ><el-button type="primary" @click="saveModel">{{t('保存','Save')}}</el-button>
+        </div></el-form
+      >
+    </div>
+    <div v-else-if="kind==='style'">
+      <el-form class="nt-filters panel" label-position="top" @submit.prevent>
+        <el-form-item class="floating" :class="{populated:!!filter}" :label="t('工具名称','Tool name')">
+          <el-input v-model="filter" clearable></el-input>
+        </el-form-item>
+        <el-button type="primary" @click="sampleQuery=filter">{{t('查询','Search')}}</el-button>
+        <el-button @click="sampleQuery=filter=''">{{t('重置','Reset')}}</el-button>
+      </el-form>
+      <div class="list-panel">
+        <div class="row list-actions">
+          <el-switch v-model="sample" :active-text="t('启用','Enabled')"></el-switch>
+          <el-button type="primary" @click="sampleDialog=true">{{t('表单示例','Sample form')}}</el-button>
+        </div>
+        <el-table :data="'nicetool'.includes(sampleQuery.trim().toLowerCase())?[{name:'NiceTool'}]:[]"
+          :empty-text="t('暂无匹配工具','No matching tools')">
+          <el-table-column prop="name" :label="t('工具名称','Tool name')"></el-table-column>
+          <el-table-column :label="t('状态','Status')"><template #default>
+            <span class="status-badge" :class="{off:!sample}">{{sample?t('启用','Enabled'):t('停用','Disabled')}}</span>
+          </template></el-table-column>
+          <el-table-column :label="t('操作','Actions')"><template #default>
+            <el-button link type="primary" @click="sampleDialog=true">{{t('查看','View')}}</el-button>
+          </template></el-table-column>
+        </el-table>
+        <el-pagination background layout="total,prev,pager,next,sizes" :total="Number('nicetool'.includes(sampleQuery.trim().toLowerCase()))"></el-pagination>
+      </div>
+      <div class="panel">
+        <h3 class="field-heading">{{t('按钮与反馈','Buttons and feedback')}}</h3>
+        <div class="row"><el-button v-for="type in ['primary','success','warning','danger','info']" :type="type" @click="sampleType=type">{{type}}</el-button></div>
+        <el-alert :type="sampleType==='danger'?'error':sampleType==='primary'?'info':sampleType" :title="t('组件预览，不会修改业务数据','Preview only. No data is changed.')" :closable="false"></el-alert>
+      </div>
+      <el-dialog v-model="sampleDialog" width="560px" class="resource-dialog simple-form" align-center :title="t('表单示例','Sample form')">
+        <el-form class="resource-form" label-position="top" @submit.prevent>
+          <el-form-item class="floating" :class="{populated:!!sampleText}" :label="t('名称','Name')"><el-input v-model="sampleText"></el-input></el-form-item>
+        </el-form>
+        <template #footer><el-button @click="sampleDialog=false">{{t('关闭','Close')}}</el-button></template>
+      </el-dialog>
+    </div>
+    <template v-else>
+      <el-form class="nt-filters panel filters" label-position="top" @submit.prevent>
+        <el-form-item class="floating" :class="{populated:!!filter}" :label="kind==='previews'?t('预览标识','Preview key'):t('搜索','Search')">
+          <el-input clearable v-model="filter"></el-input>
+        </el-form-item>
+        <el-form-item v-if="kind==='previews'" class="floating" :class="{populated:!!previewTitle}" :label="t('工具标题','Tool title')">
+          <el-input clearable v-model="previewTitle"></el-input>
+        </el-form-item>
+        <template v-if="kind==='tools'"
+          ><el-form-item class="floating" :class="{populated:!!project}" :label="t('项目','Project')">
+          <el-select v-model="project" clearable
+            ><el-option v-for="pr in new Set(rows.map(r=>r.project))" :value="pr"></el-option
+          ></el-select>
+        </el-form-item>
+          <el-form-item class="floating" :class="{populated:!!tags.length}" :label="t('标签','Tags')">
+          <el-select v-model="tags" clearable multiple
+            ><el-option
+              v-for="tag in new Set(rows.flatMap(r=>r.tags_list))"
+              :value="tag"
+            ></el-option></el-select
+        >
+        </el-form-item></template>
+        <el-button @click="filter='';previewTitle='';project='';tags=[]">{{t('重置','Reset')}}</el-button>
+      </el-form>
+      <div class="list-panel">
+        <div class="row list-actions">
+        <el-button v-if="kind==='spaces'" text @click="sort({prop:'sort_order',order:order.prop==='sort_order'&&order.order==='ascending'?'descending':'ascending'})">
+          {{t('排序','Sort order')}} {{order.prop==='sort_order'?(order.order==='ascending'?'↑':'↓'):''}}
+        </el-button>
+      <el-button @click="select(kind)">{{t('刷新数据','Refresh')}}</el-button>
+      <el-button v-if="editable && kind!=='spaces'" type="primary" @click="form()">
+        {{kind==='members'?t('创建用户','Create user'):t('新建','New')}}
+      </el-button>
+        <el-button v-if="kind==='spaces'" type="primary" class="new-space" @click="form()">{{t('新增工作台','New workspace')}}</el-button>
+      </div>
+      <el-table :data="paged" :row-key="kind==='previews'?'token':'id'" @sort-change="sort">
+        <el-table-column
+          v-for="k in columns[kind]"
+          :key="k"
+          sortable="custom"
+          :min-width="kind==='spaces'?spaceWidths[k]:122"
+          show-overflow-tooltip
+          :prop="k"
+          :label="kind==='spaces' && k==='name'?t('工作台','Workspace'):labels[k]||k"
+        >
+          <template #default="{row}"
+            ><span v-if="k==='enabled'||k==='is_active'" class="status-badge" :class="{off:!row[k]}">{{row[k]?t('启用','Enabled'):t('停用','Disabled')}}</span>
+            <span v-else-if="typeof row[k]==='boolean'">{{row[k]?t('是','Yes'):t('否','No')}}</span
+            ><span v-else>{{row[k]}}</span></template
+          ></el-table-column
+        >
+        <el-table-column :fixed="pinActions ? 'right' : false" :label="t('操作','Actions')" :width="kind==='spaces'?undefined:236" :min-width="kind==='spaces'?265:undefined"
+          ><template #default="{row}">
+            <el-button v-if="editable" link type="primary" @click="form(row)"
+              >{{t('编辑','Edit')}}</el-button
+            >
+            <el-button v-if="kind==='members'" link @click="password(row)"
+              >{{t('重置临时密码','Reset password')}}</el-button
+            >
+            <el-button v-if="kind==='sources'" link @click="testDb(row)"
+              >{{t('测试连接','Test')}}</el-button
+            >
+            <template v-if="kind==='spaces'"
+              ><el-button link type="primary" @click="configure(row)">{{t('菜单配置','Menus')}}</el-button
+              ><a :href="root+'/workspaces/'+row.id" target="_blank" class="open-space">{{t('打开工作台','Open workspace')}}</a></template
+            >
+            <template v-if="kind==='tools'"
+              ><el-button link type="primary" @click="inspect(row)">{{t('工具详情','Details')}}</el-button
+              ><el-button link @click="run(row)">{{t('打开','Open')}}</el-button></template
+            >
+            <template v-if="kind==='previews'"
+              ><a :href="row.url" target="_blank" class="open-space">{{t('打开工作台','Open workspace')}}</a
+              ><el-button link @click="previewFile(row,'code')">{{t('源码','Code')}}</el-button
+              ><el-button link @click="previewFile(row,'log')">{{t('日志','Logs')}}</el-button></template
+            >
+            <el-button
+              v-if="!['spaces','members','previews'].includes(kind)"
+              link
+              type="danger"
+              @click="remove(row)"
+              >{{t('删除','Delete')}}</el-button
+            >
+          </template></el-table-column
+        >
+      </el-table>
+      <el-pagination
+        background layout="total,prev,pager,next,sizes"
+        v-model:current-page="page"
+        v-model:page-size="size"
+        :total="filtered.length"
+      ></el-pagination>
+      </div>
+    </template>
+  </div>
+  <el-dialog class="resource-dialog" :class="{'simple-form':simpleForm}" v-model="editing" :title="dialogTitle"
+    :width="simpleForm?'560px':'920px'" align-center destroy-on-close>
+    <el-form class="resource-form" label-position="top" @submit.prevent>
+      <template v-for="(group,index) in fieldGroups" :key="index">
+        <h3 v-if="group.title" class="field-heading">{{group.title}}</h3>
+        <button v-if="group.advanced" type="button" class="advanced" @click="advanced=!advanced" :aria-expanded="advanced">
+          {{advanced?'▾':'▸'}} {{t('高级配置','Advanced settings')}}
+        </button>
+        <el-form-item v-for="k in group.keys" :key="k"
+          v-show="(!group.advanced||advanced)&&!(k==='user_ids'&&record.public||k==='projects'&&record.role==='admin')"
+          :class="{wide:['description','database','values','remark','projects','user_ids','url'].includes(k),
+            floating:fieldType(k)!=='boolean'&&k!=='values', populated:filled(record[k]), toggle:fieldType(k)==='boolean'}"
+          :label="fieldType(k)==='boolean'?undefined:fieldLabel(k)">
+        <el-switch v-if="fieldType(k)==='boolean'" v-model="record[k]" :active-text="fieldLabel(k)"></el-switch>
+        <el-input-number v-else-if="fieldType(k)==='integer'" :controls="false" v-model="record[k]"></el-input-number>
+        <el-input v-else-if="k==='description'" type="textarea" :rows="2" v-model="record[k]"></el-input>
+        <el-select v-else-if="k==='user_ids'" multiple filterable v-model="record[k]"
+          ><el-option v-for="u in members" :value="u.id" :label="u.username"></el-option
+        ></el-select>
+        <el-select
+          v-else-if="k==='projects'"
+          multiple
+          filterable
+          allow-create
+          default-first-option
+          v-model="record[k]"
+          ><el-option v-for="pr in new Set(allTools.map(x=>x.project))" :value="pr"></el-option
+        ></el-select>
+        <el-select v-else-if="k==='role'||k==='type'" v-model="record[k]" @change="k==='type'&&changeType($event)"
+          ><el-option v-for="v in k==='role'?['user','admin']:['mysql','mongodb']" :value="v"></el-option
+        ></el-select>
+        <div v-else-if="k==='values'">
+          <div v-for="(item,i) in record.values" class="row">
+            <el-input
+              v-for="field in ['key','value','remark']"
+              v-model="item[field]"
+              :placeholder="field"
+            ></el-input
+            ><button @click.prevent="record.values.splice(i,1)">×</button>
+          </div>
+          <el-button @click="record.values.push({key:'',value:'',remark:''})">＋</el-button>
+        </div>
+        <el-input
+          v-else
+          v-model="record[k]"
+          :disabled="kind==='members'&&!!rowId&&['username','email'].includes(k)"
+          :type="['password','value'].includes(k)?'password':'text'"
+        ></el-input>
+        </el-form-item>
+      </template>
+    </el-form>
+    <template #footer>
+      <el-button @click="editing=false">{{t('取消','Cancel')}}</el-button>
+      <el-button type="primary" @click="save">{{rowId?t('保存','Save'):t('创建','Create')}}</el-button>
+    </template>
+  </el-dialog>
+  <el-dialog v-model="configuring" class="menu-config" width="1024px" align-center destroy-on-close
+    :title="space.name+' · '+t('菜单配置','Menu configuration')">
+    <div class="menu-toolbar">
+      <el-button type="primary" @click="editMenu('group')">{{t('新增分组','Add group')}}</el-button>
+    </div>
+    <el-empty v-if="!groups.length" :description="t('暂无分组','No groups yet')"></el-empty>
+    <div class="menu-group" v-for="g in menuTree" :key="g.id">
+      <div class="group-head">
+        <button class="group-title" @click="toggleGroup(g.id)" :aria-expanded="!collapsed.includes(g.id)">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.3 3h5l1.5 1.6h6.9v8.6H1.3Z" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+          <span>{{g.name}}</span>
+        </button>
+        <span class="status-badge off" v-if="!g.enabled">{{t('停用','Disabled')}}</span>
+        <small>{{g.children.length}} {{t('个菜单','menus')}} · {{t('排序','Order')}} {{g.sort_order}}</small>
+        <div class="menu-links">
+          <button @click="editMenu('item',g)">{{t('新增菜单','Add menu')}}</button>
+          <button class="remove" @click="delMenu('groups',g.id)">{{t('移除分组','Remove group')}}</button>
+          <button @click="editMenu('group',g)">{{t('编辑分组','Edit group')}}</button>
+          <button class="fold" :aria-expanded="!collapsed.includes(g.id)" :aria-label="g.name" @click="toggleGroup(g.id)"></button>
+        </div>
+      </div>
+      <div class="menu-children" v-show="!collapsed.includes(g.id)">
+        <p v-if="!g.children.length">{{t('暂无菜单','No menus yet')}}</p>
+        <div class="menu-entry" v-for="i in g.children" :key="i.tool_id">
+          <div class="menu-name">{{i.menu_name}}<small>{{t('工具：','Tool: ')}}{{i.project}}/{{i.tool_name}}</small></div>
+          <small>{{t('排序','Order')}} {{i.sort_order}}</small>
+          <span class="status-badge" :class="{off:!i.enabled}">{{i.enabled?t('启用','Enabled'):t('停用','Disabled')}}</span>
+          <div class="menu-links">
+            <button @click="editMenu('item',g,i)">{{t('编辑菜单','Edit menu')}}</button>
+            <button class="remove" @click="delMenu('items',i.tool_id)">{{t('移除','Remove')}}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </el-dialog>
+  <el-dialog v-model="menuEditing" class="resource-dialog" width="520px" align-center destroy-on-close
+    :title="draft.group ? (draft.id?t('编辑分组','Edit group'):t('新增分组','Add group')) : (draft.id?t('编辑菜单','Edit menu'):t('新增菜单','Add menu'))">
+    <el-form class="resource-form" label-position="top" @submit.prevent>
+      <template v-if="!draft.group">
+        <el-form-item class="floating wide" :class="{populated:draft.tool_id}" :label="t('工具','Tool')">
+          <el-select v-model="draft.tool_id" filterable :disabled="!!draft.id" :no-data-text="t('暂无可添加的工具','No available tools')">
+            <el-option v-for="x in availableTools" :key="x.id" :value="x.id" :label="x.display_name+' · '+x.project+'/'+x.name"></el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item class="floating populated wide" :label="t('所属分组','Group')">
+          <el-select v-model="draft.group_id">
+            <el-option v-for="g in groups" :key="g.id" :value="g.id" :label="g.name"></el-option>
+          </el-select>
+        </el-form-item>
+      </template>
+      <el-form-item class="floating wide" :class="{populated:draft.name}" :label="draft.group?t('分组名称','Group name'):t('菜单名称（留空沿用工具名称）','Menu name (defaults to tool name)')">
+        <el-input v-model="draft.name" :maxlength="draft.group?100:200"></el-input>
+      </el-form-item>
+      <el-form-item class="floating populated" :label="t('排序','Order')">
+        <el-input-number v-model="draft.sort_order" :precision="0" :controls="false"></el-input-number>
+      </el-form-item>
+      <el-form-item class="toggle"><el-switch v-model="draft.enabled" :active-text="t('启用','Enabled')"></el-switch></el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="menuEditing=false">{{t('取消','Cancel')}}</el-button>
+      <el-button type="primary" :loading="menuSaving" :disabled="draft.group?!draft.name.trim():!draft.tool_id" @click="saveMenu">{{t('保存','Save')}}</el-button>
+    </template>
+  </el-dialog>
+  <el-drawer v-model="inspecting" size="78%" :title="detail.tool?.display_name">
+    <div class="row" v-if="detail.tool">
+      <code>{{detail.tool.project}}.{{detail.tool.name}}</code>
+      <el-button link type="primary" @click="copy(detail.tool.project+'.'+detail.tool.name)">{{t('复制工具标识','Copy tool key')}}</el-button>
+    </div>
+    <el-tabs
+      ><el-tab-pane :label="t('工具详情','Details')"
+        ><el-descriptions :column="2" border
+          ><el-descriptions-item v-for="(val,k) in detail.tool" :label="labels[k]||k"
+            >{{val}}</el-descriptions-item
+          ></el-descriptions
+        ></el-tab-pane
+      >
+      <el-tab-pane :label="t('版本记录','Versions')"
+        ><div class="row" v-for="v in (detail.versions||[]).slice((versionPage-1)*10,versionPage*10)" :key="v.id">
+          <b>{{v.version}}</b>
+          <p class="grow">{{v.created_by}} · {{v.published_at}}</p>
+          <el-button @click="source(v)">{{t('源码','Source')}}</el-button
+          ><el-button :disabled="!v.has_previous" @click="source(v,true)">{{t('对比','Diff')}}</el-button
+          ><el-button :disabled="v.is_current" @click="rollback(v)">{{t('回滚','Rollback')}}</el-button>
+        </div>
+        <el-pagination hide-on-single-page layout="prev,pager,next" v-model:current-page="versionPage" :total="detail.versions?.length||0"></el-pagination>
+      </el-tab-pane>
+      <el-tab-pane :label="t('生命周期事件','Lifecycle events')">
+        <el-radio-group v-model="eventFilter">
+          <el-radio-button value="all">{{t('全部','All')}}</el-radio-button>
+          <el-radio-button v-for="group in new Set((detail.events||[]).map(e=>e.action_group))" :value="group">{{group}}</el-radio-button>
+          <el-radio-button value="failed">{{t('失败','Failed')}}</el-radio-button>
+          <el-radio-button value="system">{{t('系统','System')}}</el-radio-button>
+        </el-radio-group>
+        <el-empty v-if="!events.length" :description="t('暂无事件','No events')"></el-empty>
+        <details v-for="e in events">
+          <summary>{{e.created_at}} · {{e.action}} · {{e.message}}</summary>
+          <pre>{{JSON.stringify(e,null,2)}}</pre>
+        </details></el-tab-pane
+      ></el-tabs
+    ></el-drawer
+  >
+  <el-dialog v-model="reading" width="80%" :title="caption" @closed="stopLogs">
+    <pre style="white-space: pre-wrap; overflow-wrap: anywhere">{{text}}</pre>
+    <el-button @click="copy(text)">{{t('复制','Copy')}}</el-button></el-dialog
+  >
+</section>

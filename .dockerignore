@@ -49,7 +49,9 @@ plugins/dsh-nicetool/assets/
 
 .env
 .env.*
-.nicegui/
+
+# Rebuilt from published versions
+tools/
 
 # Standalone project website
 website/

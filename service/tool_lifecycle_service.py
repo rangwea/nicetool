@@ -159,16 +159,16 @@ def _check_scope(actor: Actor, scope: str) -> LifecycleResult | None:
 
 
 def _tool_filename(name: str) -> str:
-    return name if name.endswith(".py") else f"{name}.py"
+    return name if name.endswith(".nt") else f"{name}.nt"
 
 
 def _tool_name(filename: str) -> str:
-    return filename.removesuffix(".py")
+    return filename.removesuffix(".nt")
 
 
 def _normalize_tool_identity_name(name: str) -> str:
     raw_name = str(name or "").strip()
-    raw_name = raw_name.removesuffix(".py")
+    raw_name = raw_name.removesuffix(".nt")
     return tool_manage_service._normalize_tool_name(raw_name)
 
 
@@ -276,7 +276,7 @@ def _publish_uploaded_content(
         return lifecycle_error(
             code="invalid_content",
             message=message,
-            next_action="add_main",
+            next_action="fix_bundle",
         )
 
     try:

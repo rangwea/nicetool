@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/assets/element.css">
+  <script src="/assets/vue.js"></script>
+  <script src="/assets/element.js"></script>
+  <link rel="stylesheet" href="/assets/compact.css">
+</head>
+<body class="nt-tool">
+<main id="app">
+  <h2>Hello NiceTool</h2>
+  <el-form class="nt-panel nt-filters" label-position="top" @submit.prevent>
+    <el-form-item class="floating" :class="{populated:!!name}" :label="en?'Name':'名称'">
+      <el-input v-model="name" maxlength="64" @keyup.enter="send"></el-input>
+    </el-form-item>
+    <el-button type="primary" @click="send" :loading="busy">{{en?'Send':'发送'}}</el-button>
+  </el-form>
+  <el-alert v-if="text" :title="text" :closable="false"></el-alert>
+</main>
+<script>
+Vue.createApp({
+  data:()=>({en:window.NiceTool?.language==='en-US',name:'NiceTool',text:'',busy:false}),
+  methods:{
+    async send(){
+      if(this.busy)return
+      this.busy=true
+      try{
+        const res=await fetch('/api/hello?name='+encodeURIComponent(this.name))
+        if(!res.ok)throw Error('HTTP '+res.status)
+        this.text=(await res.json()).message
+      }catch(e){this.text=e.message}
+      finally{this.busy=false}
+    }
+  }
+}).use(ElementPlus).mount('#app')
+</script>
+</body></html>
